@@ -26,11 +26,13 @@ let fanfareWavBlobUrl: string | null = null;
 let megaFanfareWavBlobUrl: string | null = null;
 let legendaryFanfareWavBlobUrl: string | null = null;
 let nuclearBombWavBlobUrl: string | null = null;
+let cashTsunamiWavBlobUrl: string | null = null;
 
-export type CelebrationTier = 'standard' | 'big' | 'mega' | 'legendary' | 'nuclear';
+export type CelebrationTier = 'standard' | 'big' | 'mega' | 'legendary' | 'nuclear' | 'tsunami';
 
 export function getCelebrationTier(amount?: number): CelebrationTier {
   if (amount === undefined || isNaN(amount) || amount <= 100) return 'standard';
+  if (amount >= 1500) return 'tsunami';
   if (amount > 1000) return 'nuclear';
   if (amount >= 500) return 'legendary';
   if (amount >= 250) return 'mega';
@@ -157,6 +159,16 @@ async function preRenderSoundBlobs() {
     nuclearBombWavBlobUrl = URL.createObjectURL(audioBufferToWavBlob(nukeBuffer));
   } catch (e) {
     console.warn('Could not pre-render Nuclear Bomb sound blob:', e);
+  }
+
+  try {
+    // 6. Render Tier 5 Cash Tsunami Audio (>=£1,500, 9.6s duration)
+    const tsunamiOffline = new OfflineCtx(1, Math.floor(44100 * 9.6), 44100);
+    renderCashTsunamiToContext(tsunamiOffline);
+    const tsunamiBuffer = await tsunamiOffline.startRendering();
+    cashTsunamiWavBlobUrl = URL.createObjectURL(audioBufferToWavBlob(tsunamiBuffer));
+  } catch (e) {
+    console.warn('Could not pre-render Cash Tsunami sound blob:', e);
   }
 }
 
@@ -974,6 +986,127 @@ function renderNuclearBombToContext(ctx: BaseAudioContext) {
 }
 
 /**
+ * Tier 5 (>=£1,500): Cash Tsunami — Colossal crashing tidal wave roar + 10-second torrential gold coin & cash deluge
+ */
+function renderCashTsunamiToContext(ctx: BaseAudioContext) {
+  const now = ctx.currentTime;
+  const totalDur = 9.4;
+
+  // 1. Massive Ocean Tidal Wave Roar (pink-ish filtered noise with rising crash and rushing surf)
+  const waveSamples = Math.max(1, Math.floor(ctx.sampleRate * totalDur));
+  const waveBuffer = ctx.createBuffer(1, waveSamples, ctx.sampleRate);
+  const waveChannel = waveBuffer.getChannelData(0);
+  let b0 = 0;
+  let b1 = 0;
+  let b2 = 0;
+  for (let i = 0; i < waveSamples; i++) {
+    const white = Math.random() * 2 - 1;
+    b0 = 0.997 * b0 + white * 0.029;
+    b1 = 0.985 * b1 + white * 0.032;
+    b2 = 0.950 * b2 + white * 0.048;
+    const pink = (b0 + b1 + b2 + white * 0.14) * 0.48;
+
+    const p = i / waveSamples;
+    // Rapid swell to crash at 1.3s, rolling surf across middle, smooth fade at end
+    let env = 1;
+    if (p < 0.14) {
+      env = Math.pow(p / 0.14, 1.3);
+    } else if (p > 0.86) {
+      env = Math.max(0, (1 - p) / 0.14);
+    } else {
+      env = 0.78 + 0.22 * Math.sin(p * Math.PI * 6);
+    }
+    waveChannel[i] = pink * env;
+  }
+
+  const waveSrc = ctx.createBufferSource();
+  waveSrc.buffer = waveBuffer;
+
+  const waveFilter = ctx.createBiquadFilter();
+  waveFilter.type = 'lowpass';
+  waveFilter.frequency.setValueAtTime(220, now);
+  waveFilter.frequency.exponentialRampToValueAtTime(2600, now + 1.35);
+  waveFilter.frequency.exponentialRampToValueAtTime(950, now + 4.5);
+  waveFilter.frequency.linearRampToValueAtTime(1450, now + 6.4);
+  waveFilter.frequency.exponentialRampToValueAtTime(260, now + totalDur);
+
+  const waveGain = ctx.createGain();
+  waveGain.gain.setValueAtTime(0.0001, now);
+  waveGain.gain.linearRampToValueAtTime(0.46, now + 1.25);
+  waveGain.gain.setValueAtTime(0.36, now + 2.4);
+  waveGain.gain.linearRampToValueAtTime(0.30, now + 8.0);
+  waveGain.gain.exponentialRampToValueAtTime(0.0001, now + totalDur);
+
+  waveSrc.connect(waveFilter);
+  waveFilter.connect(waveGain);
+  waveGain.connect(ctx.destination);
+  waveSrc.start(now);
+  waveSrc.stop(now + totalDur);
+
+  // 2. Deep Tsunami Sub-Bass Surge Impact at 1.25s
+  const subOsc = ctx.createOscillator();
+  const subGain = ctx.createGain();
+  subOsc.type = 'sine';
+  subOsc.frequency.setValueAtTime(92, now + 0.1);
+  subOsc.frequency.exponentialRampToValueAtTime(32, now + 2.6);
+  subGain.gain.setValueAtTime(0.0001, now + 0.1);
+  subGain.gain.linearRampToValueAtTime(0.38, now + 1.25);
+  subGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
+  subOsc.connect(subGain);
+  subGain.connect(ctx.destination);
+  subOsc.start(now + 0.1);
+  subOsc.stop(now + 3.25);
+
+  // 3. Cash-Register "Ka-Ching" Bell & Torrential Gold Coin Deluge (rapid cascading metallic pings)
+  const coinScale = [987.77, 1318.51, 1567.98, 1975.53, 2093.0, 2637.02, 3135.96];
+  for (let i = 0; i < 48; i++) {
+    const t = 0.85 + i * 0.165 + (i % 3) * 0.025;
+    if (t > 8.8) break;
+    const freq = coinScale[i % coinScale.length];
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(freq, now + t);
+    osc.frequency.setValueAtTime(freq * 1.334, now + t + 0.045);
+
+    const amp = i < 8 ? 0.12 : i < 36 ? 0.1 : 0.06;
+    g.gain.setValueAtTime(0.0001, now + t);
+    g.gain.linearRampToValueAtTime(amp, now + t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.24);
+
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now + t);
+    osc.stop(now + t + 0.25);
+  }
+
+  // 4. Triumphant Emerald Jackpot Chord Swells (at 1.35s and 4.8s)
+  const swellTimes = [1.35, 4.8];
+  const chordNotes = [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
+  swellTimes.forEach((startOffset, idx) => {
+    const dur = idx === 0 ? 3.0 : 3.6;
+    chordNotes.forEach((freq) => {
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2400, now + startOffset);
+      filter.frequency.exponentialRampToValueAtTime(900, now + startOffset + dur);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq * (idx === 1 ? 1.122 : 1), now + startOffset);
+      g.gain.setValueAtTime(0.0001, now + startOffset);
+      g.gain.linearRampToValueAtTime(0.075, now + startOffset + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + dur);
+      osc.connect(filter);
+      filter.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now + startOffset);
+      osc.stop(now + startOffset + dur + 0.02);
+    });
+  });
+}
+
+/**
  * Public methods to play sound effects directly
  */
 export function playMarioCoinSound(ctx?: AudioContext) {
@@ -989,13 +1122,16 @@ export function playMarioCoinSound(ctx?: AudioContext) {
 export function playFanfareSound(ctx?: AudioContext, tier: CelebrationTier = 'big') {
   const targetCtx = ctx || getSharedAudioContext();
   if (targetCtx && targetCtx.state === 'running') {
-    if (tier === 'nuclear') renderNuclearBombToContext(targetCtx);
+    if (tier === 'tsunami') renderCashTsunamiToContext(targetCtx);
+    else if (tier === 'nuclear') renderNuclearBombToContext(targetCtx);
     else if (tier === 'legendary') renderLegendaryFanfareToContext(targetCtx);
     else if (tier === 'mega') renderMegaFanfareToContext(targetCtx);
     else renderFanfareToContext(targetCtx);
   } else {
     const blobUrl =
-      tier === 'nuclear'
+      tier === 'tsunami'
+        ? cashTsunamiWavBlobUrl || nuclearBombWavBlobUrl || legendaryFanfareWavBlobUrl || fanfareWavBlobUrl
+        : tier === 'nuclear'
         ? nuclearBombWavBlobUrl || legendaryFanfareWavBlobUrl || fanfareWavBlobUrl
         : tier === 'legendary'
         ? legendaryFanfareWavBlobUrl || megaFanfareWavBlobUrl || fanfareWavBlobUrl
@@ -1051,7 +1187,9 @@ export function playCheckoutSound(force: boolean = false, saleId?: string, amoun
   }
 
   if (ctx && ctx.state === 'running') {
-    if (tier === 'nuclear') {
+    if (tier === 'tsunami') {
+      renderCashTsunamiToContext(ctx);
+    } else if (tier === 'nuclear') {
       renderNuclearBombToContext(ctx);
     } else if (tier === 'legendary') {
       renderLegendaryFanfareToContext(ctx);
@@ -1065,7 +1203,9 @@ export function playCheckoutSound(force: boolean = false, saleId?: string, amoun
   } else {
     // If Web Audio is not running, play pre-rendered audio element
     const targetUrl =
-      tier === 'nuclear'
+      tier === 'tsunami'
+        ? cashTsunamiWavBlobUrl || nuclearBombWavBlobUrl || legendaryFanfareWavBlobUrl || fanfareWavBlobUrl
+        : tier === 'nuclear'
         ? nuclearBombWavBlobUrl || legendaryFanfareWavBlobUrl || fanfareWavBlobUrl
         : tier === 'legendary'
         ? legendaryFanfareWavBlobUrl || fanfareWavBlobUrl
@@ -1155,9 +1295,10 @@ export function testFanfareSound() {
   resetMarioTestStreak();
   const demoTiers: { amount: number; label: string; isTop: boolean }[] = [
     { amount: 125, label: 'Charizard ex SIR (Demo £100+ Tier)', isTop: false },
-    { amount: 275, label: 'PSA 10 Umbreon VMAX (Demo £250+ Mega Tier)', isTop: true },
+    { amount: 275, label: 'ACE 10 Umbreon VMAX (Demo £250+ Mega Tier)', isTop: true },
     { amount: 550, label: '1st Edition Booster Box (Demo £500+ Legendary Tier)', isTop: true },
-    { amount: 1250, label: '1st Ed Shadowless Charizard PSA 9 (Demo £1,000+ NUCLEAR Tier)', isTop: true },
+    { amount: 1250, label: '1st Ed Shadowless Charizard (Demo £1,000+ NUCLEAR Tier)', isTop: true },
+    { amount: 1650, label: 'Base Set Booster Box (Demo £1,500+ CASH TSUNAMI Tier)', isTop: true },
   ];
   const sample = demoTiers[testFanfareCycleIdx % demoTiers.length];
   testFanfareCycleIdx += 1;

@@ -459,4 +459,124 @@ export interface GiftCardsOverview {
   totalLifetimeRedeemed: number;
 }
 
+export type SaleAuditAction = 'edited' | 'deleted';
+
+export interface SaleAuditFieldChange {
+  field: string;
+  from: string;
+  to: string;
+}
+
+export interface SaleAuditSnapshot {
+  salesmanName: string;
+  itemDescription: string;
+  amount: number;
+  paymentMethod: PaymentMethod;
+  dateKey: string;
+  notes?: string;
+  operatorName?: string;
+  saleTimestamp?: number;
+}
+
+export interface SaleAuditLogEntry {
+  id: string;
+  saleId: string;
+  action: SaleAuditAction;
+  timestamp: number;
+  dateKey: string;
+  saleDateKey: string;
+  performedBy?: string;
+  before: SaleAuditSnapshot;
+  after?: SaleAuditSnapshot;
+  changes?: SaleAuditFieldChange[];
+  amountDelta: number;
+}
+
+export interface SaleAuditSummary {
+  totalEvents: number;
+  editedCount: number;
+  deletedCount: number;
+  deletedValueTotal: number;
+  editedNetDelta: number;
+  netRevenueImpact: number;
+  todayEventsCount: number;
+}
+
+export type WantListRequestType = 'want_list' | 'pre_order';
+export type WantListPriority = 'normal' | 'high';
+export type WantListStatus = 'hunting' | 'found' | 'contacted' | 'fulfilled' | 'cancelled';
+
+export interface WantListItem {
+  id: string;
+  customerName: string;
+  customerPhone?: string;
+  requestType: WantListRequestType;
+  itemDescription: string;
+  setOrDetails?: string;
+  maxBudget?: number;
+  depositPaid?: number;
+  vendorName?: string;
+  priority: WantListPriority;
+  status: WantListStatus;
+  notes?: string;
+  operatorName?: string;
+  createdAt: number;
+  updatedAt: number;
+  dateKey: string;
+}
+
+export interface WantListOverview {
+  activeCount: number;
+  preOrderCount: number;
+  foundReadyCount: number;
+  fulfilledCount: number;
+  totalDeposits: number;
+}
+
+export type AceGradingOwnerType = 'customer' | 'vendor';
+export type AceServiceTier = 'Standard' | 'Plus' | 'Premier' | 'Ultra' | 'Bulk';
+export type AceLabelStyle = 'ACE Label' | 'Colour Match' | 'Standard Label';
+export type AceGradingStatus =
+  | 'ready_to_send'
+  | 'sent_to_ace'
+  | 'at_ace'
+  | 'returned_ready'
+  | 'collected';
+
+export interface AceGradingSubmission {
+  id: string;
+  ownerType: AceGradingOwnerType;
+  ownerName: string;
+  customerPhone?: string;
+  cardDescription: string;
+  batchName?: string;
+  serviceTier: AceServiceTier;
+  labelStyle: AceLabelStyle;
+  status: AceGradingStatus;
+  gradingFee: number;
+  feePaid: boolean;
+  sentDateKey?: string;
+  expectedReturnDateKey?: string;
+  returnedDateKey?: string;
+  gradeReceived?: string;
+  certNumber?: string;
+  notes?: string;
+  operatorName?: string;
+  createdAt: number;
+  updatedAt: number;
+  dateKey: string;
+}
+
+export interface AceGradingOverview {
+  totalSubmissions: number;
+  readyToSendCount: number;
+  inProgressCount: number; // sent_to_ace + at_ace
+  returnedReadyCount: number;
+  collectedCount: number;
+  unpaidFeesTotal: number;
+  totalFeesValue: number;
+}
+
+
+
 

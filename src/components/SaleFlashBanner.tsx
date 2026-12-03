@@ -9,14 +9,17 @@ import {
 } from '../utils/sound';
 import { BigSaleCelebration } from './BigSaleCelebration';
 import { NuclearSaleCelebration } from './NuclearSaleCelebration';
+import { CashTsunamiCelebration } from './CashTsunamiCelebration';
 
 const FLASH_DURATION_MS = 3000;
 const BIG_SALE_DURATION_MS = 6500;
 const MEGA_SALE_DURATION_MS = 7500;
 const LEGENDARY_SALE_DURATION_MS = 8500;
 const NUCLEAR_SALE_DURATION_MS = 13200; // 2.6s bomb drop + detonation -> full 10.0s pure whiteout -> 0.6s fade
+const TSUNAMI_SALE_DURATION_MS = 10000; // Full 10-second cash tsunami flooding the screen
 const FADE_OUT_MS = 300;
 const NUCLEAR_FADE_OUT_MS = 600;
+const TSUNAMI_FADE_OUT_MS = 500;
 
 export const SaleFlashBanner: React.FC = () => {
   const [activeFlash, setActiveFlash] = useState<SaleFlashEvent | null>(null);
@@ -60,7 +63,9 @@ export const SaleFlashBanner: React.FC = () => {
       const isBigSale = tier !== 'standard' || Boolean(event.isOver100 || (event.amount !== undefined && event.amount > 100));
       const resolvedTier = isBigSale && tier === 'standard' ? 'big' : tier;
       const duration =
-        resolvedTier === 'nuclear'
+        resolvedTier === 'tsunami'
+          ? TSUNAMI_SALE_DURATION_MS
+          : resolvedTier === 'nuclear'
           ? NUCLEAR_SALE_DURATION_MS
           : resolvedTier === 'legendary'
           ? LEGENDARY_SALE_DURATION_MS
@@ -70,7 +75,12 @@ export const SaleFlashBanner: React.FC = () => {
           ? BIG_SALE_DURATION_MS
           : FLASH_DURATION_MS;
 
-      const fadeDuration = resolvedTier === 'nuclear' ? NUCLEAR_FADE_OUT_MS : FADE_OUT_MS;
+      const fadeDuration =
+        resolvedTier === 'tsunami'
+          ? TSUNAMI_FADE_OUT_MS
+          : resolvedTier === 'nuclear'
+          ? NUCLEAR_FADE_OUT_MS
+          : FADE_OUT_MS;
 
       setActiveDurationMs(duration);
       setActiveFlash({ ...event, isOver100: isBigSale, celebrationTier: resolvedTier });
@@ -157,6 +167,20 @@ export const SaleFlashBanner: React.FC = () => {
   ) : null;
 
   if (!activeFlash) return soundTestAlertOverlay;
+
+  if (activeFlash.celebrationTier === 'tsunami') {
+    return (
+      <>
+        {soundTestAlertOverlay}
+        <CashTsunamiCelebration
+          event={activeFlash}
+          durationMs={activeDurationMs}
+          isFadingOut={isFadingOut}
+          onDismiss={dismissNow}
+        />
+      </>
+    );
+  }
 
   if (activeFlash.celebrationTier === 'nuclear') {
     return (

@@ -53,6 +53,18 @@ service cloud.firestore {
     match /gift_card_transactions/{txId} {
       allow read, write: if true;
     }
+    // Deleted and edited sales audit log synced across terminals
+    match /sale_audit_logs/{logId} {
+      allow read, write: if true;
+    }
+    // Customer pre-orders and want lists synced across terminals
+    match /want_lists/{wantId} {
+      allow read, write: if true;
+    }
+    // ACE Grading submissions synced across terminals
+    match /ace_grading_submissions/{submissionId} {
+      allow read, write: if true;
+    }
     // Universal access rule to ensure all devices can read and write all application data
     match /{document=**} {
       allow read, write: if true;

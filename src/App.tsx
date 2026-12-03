@@ -14,9 +14,13 @@ import { VendorLeaderboardTab } from './components/VendorLeaderboardTab';
 import { LockedRegisterScreen } from './components/LockedRegisterScreen';
 import { SaleFlashBanner } from './components/SaleFlashBanner';
 import { CashDrawerTab } from './components/CashDrawerTab';
+import { HmrcAccountsTab } from './components/HmrcAccountsTab';
+import { SalesAuditTab } from './components/SalesAuditTab';
 import { StoreCreditTab } from './components/StoreCreditTab';
 import { GiftCardsTab } from './components/GiftCardsTab';
 import { HoldsTab } from './components/HoldsTab';
+import { WantListTab } from './components/WantListTab';
+import { AceGradingTab } from './components/AceGradingTab';
 import { BusiestHoursHeatmap } from './components/BusiestHoursHeatmap';
 import { DeviceOperatorModal } from './components/DeviceOperatorModal';
 import { useTotalSalesAuth } from './utils/auth';
@@ -355,11 +359,54 @@ export default function App() {
           </div>
         )}
 
+        {/* TAB: Customer Pre-Orders & Want List Tracker */}
+        {activeTab === 'want-list' && (
+          <div className="animate-fade-in" id="tab-content-want-list">
+            <WantListTab
+              currentDateKey={currentDateKey}
+              knownVendors={knownVendors}
+              onNavigateToLedger={() => setActiveTab('ledger')}
+            />
+          </div>
+        )}
+
+        {/* TAB: ACE Grading Submissions Tracker */}
+        {activeTab === 'ace-grading' && (
+          <div className="animate-fade-in" id="tab-content-ace-grading">
+            <AceGradingTab
+              currentDateKey={currentDateKey}
+              knownVendors={knownVendors}
+              onNavigateToLedger={() => setActiveTab('ledger')}
+            />
+          </div>
+        )}
+
         {/* TAB: Dedicated Cash Drawer Reconciliation Tab (Passcode Locked) */}
         {activeTab === 'cash-drawer' && (
           <div className="animate-fade-in" id="tab-wrapper-cash-drawer">
             <CashDrawerTab
               currentDateKey={currentDateKey}
+              onNavigateToLedger={() => setActiveTab('ledger')}
+            />
+          </div>
+        )}
+
+        {/* TAB: HMRC Accounts & Net Profit (Passcode Locked 2703) */}
+        {activeTab === 'hmrc-accounts' && (
+          <div className="animate-fade-in" id="tab-content-hmrc-accounts">
+            <HmrcAccountsTab
+              currentDateKey={currentDateKey}
+              onNavigateToLedger={() => setActiveTab('ledger')}
+            />
+          </div>
+        )}
+
+        {/* TAB: Deleted & Edited Sales Audit Log (Passcode Locked 2703) */}
+        {activeTab === 'audit-log' && (
+          <div className="animate-fade-in" id="tab-content-audit-log">
+            <SalesAuditTab
+              currentDateKey={currentDateKey}
+              knownVendors={knownVendors}
               onNavigateToLedger={() => setActiveTab('ledger')}
             />
           </div>

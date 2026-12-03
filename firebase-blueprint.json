@@ -581,6 +581,104 @@
         }
       },
       "required": ["giftCardId", "barcode", "type", "amount", "delta", "balanceAfter", "description", "dateKey", "timestamp"]
+    },
+    "SaleAuditLog": {
+      "title": "SaleAuditLog",
+      "description": "Immutable owner audit log entry recording any edited or deleted sale across terminals",
+      "type": "object",
+      "properties": {
+        "saleId": {
+          "type": "string",
+          "description": "ID of the sale record that was edited or deleted"
+        },
+        "action": {
+          "type": "string",
+          "enum": ["edited", "deleted"],
+          "description": "Whether the sale was edited or deleted"
+        },
+        "timestamp": {
+          "type": "number",
+          "description": "Epoch milliseconds when the edit or deletion occurred"
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Calendar date YYYY-MM-DD when the edit or deletion occurred"
+        },
+        "saleDateKey": {
+          "type": "string",
+          "description": "Original calendar date YYYY-MM-DD of the sale"
+        },
+        "performedBy": {
+          "type": "string",
+          "description": "Counter operator selected on the device when the edit or deletion occurred"
+        },
+        "before": {
+          "type": "object",
+          "description": "Snapshot of the sale record before the edit or deletion"
+        },
+        "after": {
+          "type": "object",
+          "description": "Snapshot of the sale record immediately after an edit"
+        },
+        "changes": {
+          "type": "array",
+          "description": "Field-by-field before/after diff list for edited sales"
+        },
+        "amountDelta": {
+          "type": "number",
+          "description": "Net GBP revenue impact (after.amount - before.amount for edits, -before.amount for deletions)"
+        }
+      },
+      "required": ["saleId", "action", "timestamp", "dateKey", "saleDateKey", "before"]
+    },
+    "WantListItem": {
+      "title": "WantListItem",
+      "description": "Customer pre-order or want list request for cards or sealed products",
+      "type": "object",
+      "properties": {
+        "customerName": { "type": "string", "description": "Customer full name" },
+        "customerPhone": { "type": "string", "description": "Optional WhatsApp or phone number" },
+        "requestType": { "type": "string", "enum": ["want_list", "pre_order"], "description": "Whether this is a card hunt want list or sealed pre-order" },
+        "itemDescription": { "type": "string", "description": "Card, slab, or sealed product requested" },
+        "setOrDetails": { "type": "string", "description": "Optional set, condition, or language preference" },
+        "maxBudget": { "type": "number", "description": "Optional customer target budget or agreed pre-order price in GBP" },
+        "depositPaid": { "type": "number", "description": "Optional pre-order deposit paid in GBP" },
+        "vendorName": { "type": "string", "description": "Optional vendor assigned to source the item" },
+        "priority": { "type": "string", "enum": ["normal", "high"], "description": "Urgency level" },
+        "status": { "type": "string", "enum": ["hunting", "found", "contacted", "fulfilled", "cancelled"], "description": "Current fulfillment status" },
+        "notes": { "type": "string", "description": "Optional staff notes" },
+        "createdAt": { "type": "number", "description": "Creation epoch ms" },
+        "updatedAt": { "type": "number", "description": "Last update epoch ms" },
+        "dateKey": { "type": "string", "description": "Creation date YYYY-MM-DD" }
+      },
+      "required": ["customerName", "requestType", "itemDescription", "status", "createdAt", "updatedAt", "dateKey"]
+    },
+    "AceGradingSubmission": {
+      "title": "AceGradingSubmission",
+      "description": "ACE Grading submission record tracking customer or vendor cards through grading lifecycle",
+      "type": "object",
+      "properties": {
+        "ownerType": { "type": "string", "enum": ["customer", "vendor"], "description": "Whether submitted for a customer or a shop vendor" },
+        "ownerName": { "type": "string", "description": "Customer name or vendor name" },
+        "customerPhone": { "type": "string", "description": "Optional customer phone/WhatsApp number" },
+        "cardDescription": { "type": "string", "description": "Card name, set, and card number" },
+        "batchName": { "type": "string", "description": "ACE submission batch label or order reference" },
+        "serviceTier": { "type": "string", "enum": ["Standard", "Plus", "Premier", "Ultra", "Bulk"], "description": "ACE Grading service tier" },
+        "labelStyle": { "type": "string", "enum": ["ACE Label", "Standard Label", "Colour Match"], "description": "Requested ACE slab label style" },
+        "status": { "type": "string", "enum": ["ready_to_send", "sent_to_ace", "at_ace", "returned_ready", "collected"], "description": "Current ACE grading workflow stage" },
+        "gradingFee": { "type": "number", "description": "Grading fee charged in GBP" },
+        "feePaid": { "type": "boolean", "description": "Whether grading fee has been paid" },
+        "sentDateKey": { "type": "string", "description": "Date sent to ACE YYYY-MM-DD" },
+        "expectedReturnDateKey": { "type": "string", "description": "Estimated return date YYYY-MM-DD" },
+        "returnedDateKey": { "type": "string", "description": "Actual date returned from ACE YYYY-MM-DD" },
+        "gradeReceived": { "type": "string", "description": "Final ACE grade (e.g. ACE 10, ACE 9)" },
+        "certNumber": { "type": "string", "description": "ACE slab certification number" },
+        "notes": { "type": "string", "description": "Optional submission notes" },
+        "createdAt": { "type": "number", "description": "Creation epoch ms" },
+        "updatedAt": { "type": "number", "description": "Last update epoch ms" },
+        "dateKey": { "type": "string", "description": "Creation date YYYY-MM-DD" }
+      },
+      "required": ["ownerType", "ownerName", "cardDescription", "serviceTier", "labelStyle", "status", "gradingFee", "feePaid", "createdAt", "updatedAt", "dateKey"]
     }
   },
   "firestore": {
@@ -627,6 +725,18 @@
     "/gift_card_transactions/{txId}": {
       "schema": "GiftCardTransaction",
       "description": "Audit trail of gift card activations, redemptions, top-ups, and adjustments synced across terminals"
+    },
+    "/sale_audit_logs/{logId}": {
+      "schema": "SaleAuditLog",
+      "description": "Audit trail of all edited and deleted sales records synced across all terminals"
+    },
+    "/want_lists/{wantId}": {
+      "schema": "WantListItem",
+      "description": "Customer pre-orders and card want lists synced across all terminals"
+    },
+    "/ace_grading_submissions/{submissionId}": {
+      "schema": "AceGradingSubmission",
+      "description": "ACE Grading submissions tracked from drop-off to graded slab collection across all terminals"
     }
   }
 }

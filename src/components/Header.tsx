@@ -1,11 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Calendar, Download, Database, PlusCircle, Users, Cloud, ArrowLeftRight, FileSpreadsheet, Building2, RefreshCw, Lock, Volume2, VolumeX, Search, Trophy, Vault, Ticket, Gift, ChevronDown, Check, BookmarkCheck, Flame, UserCheck } from 'lucide-react';
+import { Calendar, Download, Database, PlusCircle, Users, Cloud, ArrowLeftRight, FileSpreadsheet, Building2, RefreshCw, Lock, Volume2, VolumeX, Search, Trophy, Vault, Ticket, Gift, ChevronDown, Check, BookmarkCheck, Flame, UserCheck, ShieldAlert, Landmark, ClipboardList, Award } from 'lucide-react';
 import { getLocalDateKey, cloudDb } from '../db/cloudDatabase';
-import { useTotalSalesAuth, useCashDrawerAuth } from '../utils/auth';
+import { useTotalSalesAuth, useCashDrawerAuth, useAuditLogAuth, useHmrcAccountsAuth } from '../utils/auth';
 import { PasscodeModal } from './PasscodeModal';
 import { useCheckoutSound, useAudioUnlockStatus, testMarioSound, testFanfareSound } from '../utils/sound';
 
-export type AppTab = 'ledger' | 'trades' | 'holds' | 'cash-drawer' | 'store-credit' | 'gift-cards' | 'search' | 'leaderboard' | 'heatmap' | 'vendor-check' | 'manage-vendors';
+export type AppTab = 'ledger' | 'trades' | 'holds' | 'want-list' | 'ace-grading' | 'cash-drawer' | 'hmrc-accounts' | 'audit-log' | 'store-credit' | 'gift-cards' | 'search' | 'leaderboard' | 'heatmap' | 'vendor-check' | 'manage-vendors';
 
 interface HeaderProps {
   currentDateKey: string;
@@ -36,6 +36,8 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const { isUnlocked, lock } = useTotalSalesAuth();
   const { isUnlocked: isCashDrawerUnlocked } = useCashDrawerAuth();
+  const { isUnlocked: isAuditLogUnlocked } = useAuditLogAuth();
+  const { isUnlocked: isHmrcAccountsUnlocked } = useHmrcAccountsAuth();
   const { soundEnabled, toggle: toggleSound } = useCheckoutSound();
   const { isUnlocked: isAudioActive, unlock: unlockAudio } = useAudioUnlockStatus();
   const [isPasscodeModalOpen, setIsPasscodeModalOpen] = useState(false);
@@ -93,6 +95,11 @@ export const Header: React.FC<HeaderProps> = ({
   const activeHoldsCount = cloudDb.getHoldsOverview().activeCount;
   const activeCreditCustomers = cloudDb.getStoreCreditOverview().activeCustomersCount;
   const activeGiftCardsCount = cloudDb.getGiftCardsOverview().activeCardsCount;
+  const activeWantListCount = cloudDb.getWantListOverview().activeCount;
+  const activeAceGradingCount =
+    cloudDb.getAceGradingOverview().totalSubmissions -
+    cloudDb.getAceGradingOverview().collectedCount;
+  const auditLogsCount = cloudDb.getSaleAuditLogs().length;
 
   const tabItems: {
     id: AppTab;
@@ -122,10 +129,40 @@ export const Header: React.FC<HeaderProps> = ({
       badgeClass: 'bg-sky-400/20 text-sky-300 border border-sky-500/40',
     },
     {
+      id: 'want-list',
+      label: 'Pre-Orders & Wants',
+      icon: <ClipboardList className="w-4 h-4 text-cyan-400 shrink-0" />,
+      badge: activeWantListCount > 0 ? activeWantListCount : undefined,
+      badgeClass: 'bg-cyan-400/20 text-cyan-300 border border-cyan-500/40',
+    },
+    {
+      id: 'ace-grading',
+      label: 'ACE Grading',
+      icon: <Award className="w-4 h-4 text-violet-400 shrink-0" />,
+      badge: activeAceGradingCount > 0 ? activeAceGradingCount : undefined,
+      badgeClass: 'bg-violet-400/20 text-violet-300 border border-violet-500/40',
+    },
+    {
       id: 'cash-drawer',
       label: 'Cash Drawer',
       icon: <Vault className="w-4 h-4 text-emerald-400 shrink-0" />,
       locked: !isCashDrawerUnlocked,
+    },
+    {
+      id: 'hmrc-accounts',
+      label: 'HMRC Accounts',
+      icon: <Landmark className="w-4 h-4 text-indigo-400 shrink-0" />,
+      badge: '10%',
+      badgeClass: 'bg-indigo-400/20 text-indigo-300 border border-indigo-500/40',
+      locked: !isHmrcAccountsUnlocked,
+    },
+    {
+      id: 'audit-log',
+      label: 'Audit Log',
+      icon: <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0" />,
+      badge: auditLogsCount > 0 ? auditLogsCount : undefined,
+      badgeClass: 'bg-rose-400/20 text-rose-300 border border-rose-500/40',
+      locked: !isAuditLogUnlocked,
     },
     {
       id: 'store-credit',
@@ -398,7 +435,7 @@ export const Header: React.FC<HeaderProps> = ({
                     id="btn-test-fanfare-header"
                     onClick={testFanfareSound}
                     className="inline-flex items-center justify-center gap-1 px-2.5 min-h-[40px] text-xs font-bold rounded-xl border border-amber-500/40 bg-amber-950/50 text-amber-300 hover:text-amber-200 hover:bg-amber-900/60 transition cursor-pointer whitespace-nowrap"
-                    title="Test escalating £100+ / £250+ / £500+ / £1,000+ Nuclear Fanfare, Fireworks & Sound"
+                    title="Test escalating £100+ / £250+ / £500+ / £1,000+ Nuclear / £1,500+ Cash Tsunami celebrations"
                   >
                     <span>Test 🎉</span>
                   </button>

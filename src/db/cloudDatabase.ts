@@ -50,6 +50,22 @@ import {
   GiftCardTransaction,
   GiftCardTransactionType,
   GiftCardsOverview,
+  SaleAuditAction,
+  SaleAuditFieldChange,
+  SaleAuditSnapshot,
+  SaleAuditLogEntry,
+  SaleAuditSummary,
+  WantListItem,
+  WantListRequestType,
+  WantListPriority,
+  WantListStatus,
+  WantListOverview,
+  AceGradingSubmission,
+  AceGradingOwnerType,
+  AceServiceTier,
+  AceLabelStyle,
+  AceGradingStatus,
+  AceGradingOverview,
 } from '../types';
 import {
   playCheckoutSound,
@@ -105,6 +121,9 @@ const STORAGE_DAY_EVENTS_KEY = 'daily_sales_tracker_day_events_v6';
 const STORAGE_COUNTER_PRESETS_KEY = 'daily_sales_tracker_counter_presets_v6';
 const STORAGE_GIFT_CARDS_KEY = 'daily_sales_tracker_gift_cards_v6';
 const STORAGE_GIFT_CARD_TX_KEY = 'daily_sales_tracker_gift_card_tx_v6';
+const STORAGE_SALE_AUDIT_LOGS_KEY = 'daily_sales_tracker_sale_audit_logs_v6';
+const STORAGE_WANT_LIST_KEY = 'daily_sales_tracker_want_list_v6';
+const STORAGE_ACE_GRADING_KEY = 'daily_sales_tracker_ace_grading_v6';
 
 const DEFAULT_COUNTER_PRESETS: CounterPreset[] = [
   { id: 'preset_booster', label: 'Booster Pack', itemDescription: 'Booster Pack', price: 4.5, categoryColor: 'blue', sortOrder: 1 },
@@ -275,6 +294,9 @@ class CloudSalesDatabase {
   private counterPresetsCache: Map<string, CounterPreset> = new Map();
   private giftCardsCache: Map<string, GiftCardRecord> = new Map();
   private giftCardTxCache: Map<string, GiftCardTransaction> = new Map();
+  private saleAuditLogsCache: Map<string, SaleAuditLogEntry> = new Map();
+  private wantListCache: Map<string, WantListItem> = new Map();
+  private aceGradingCache: Map<string, AceGradingSubmission> = new Map();
   private salesmenList: string[] = [...DEFAULT_PRELOADED_SALESMEN];
   private vendorColors: Map<string, string> = new Map(Object.entries(DEFAULT_VENDOR_COLORS));
   private removedVendors: Set<string> = new Set(['kerion']);
@@ -489,6 +511,42 @@ class CloudSalesDatabase {
           }
         }
       }
+
+      const storedSaleAuditLogs = localStorage.getItem(STORAGE_SALE_AUDIT_LOGS_KEY);
+      if (storedSaleAuditLogs) {
+        const parsedAudit = JSON.parse(storedSaleAuditLogs);
+        if (Array.isArray(parsedAudit)) {
+          for (const entry of parsedAudit) {
+            if (entry && entry.id && entry.before) {
+              this.saleAuditLogsCache.set(entry.id, entry);
+            }
+          }
+        }
+      }
+
+      const storedWantList = localStorage.getItem(STORAGE_WANT_LIST_KEY);
+      if (storedWantList) {
+        const parsedWants = JSON.parse(storedWantList);
+        if (Array.isArray(parsedWants)) {
+          for (const item of parsedWants) {
+            if (item && item.id) {
+              this.wantListCache.set(item.id, item);
+            }
+          }
+        }
+      }
+
+      const storedAceGrading = localStorage.getItem(STORAGE_ACE_GRADING_KEY);
+      if (storedAceGrading) {
+        const parsedAce = JSON.parse(storedAceGrading);
+        if (Array.isArray(parsedAce)) {
+          for (const sub of parsedAce) {
+            if (sub && sub.id) {
+              this.aceGradingCache.set(sub.id, sub);
+            }
+          }
+        }
+      }
     } catch (e) {
       console.warn('Could not read localStorage cache:', e);
     }
@@ -534,6 +592,18 @@ class CloudSalesDatabase {
       localStorage.setItem(
         STORAGE_GIFT_CARD_TX_KEY,
         JSON.stringify(Array.from(this.giftCardTxCache.values()))
+      );
+      localStorage.setItem(
+        STORAGE_SALE_AUDIT_LOGS_KEY,
+        JSON.stringify(Array.from(this.saleAuditLogsCache.values()))
+      );
+      localStorage.setItem(
+        STORAGE_WANT_LIST_KEY,
+        JSON.stringify(Array.from(this.wantListCache.values()))
+      );
+      localStorage.setItem(
+        STORAGE_ACE_GRADING_KEY,
+        JSON.stringify(Array.from(this.aceGradingCache.values()))
       );
     } catch (e) {
       console.warn('Could not persist to localStorage:', e);
@@ -1190,6 +1260,189 @@ class CloudSalesDatabase {
         },
         (error) => {
           console.warn('Gift card transactions Firestore listener error:', error);
+        }
+      );
+
+      // 13. Real-time Deleted & Edited Sales Audit Log listener
+      const saleAuditCol = collection(db, 'sale_audit_logs');
+      onSnapshot(
+        saleAuditCol,
+        (snapshot) => {
+          this.isCloudConnected = true;
+          this.lastSyncTimestamp = Date.now();
+          const remoteAuditIds = new Set<string>();
+          snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            remoteAuditIds.add(docSnap.id);
+            const action: SaleAuditAction = data.action === 'deleted' ? 'deleted' : 'edited';
+            const beforeRaw = data.before || {};
+            const before: SaleAuditSnapshot = {
+              salesmanName: String(beforeRaw.salesmanName || 'Unknown'),
+              itemDescription: String(beforeRaw.itemDescription || ''),
+              amount: Math.round((Number(beforeRaw.amount) || 0) * 100) / 100,
+              paymentMethod: (beforeRaw.paymentMethod || 'card') as PaymentMethod,
+              dateKey: String(beforeRaw.dateKey || data.saleDateKey || ''),
+              notes: beforeRaw.notes || undefined,
+              operatorName: beforeRaw.operatorName || undefined,
+              saleTimestamp: beforeRaw.saleTimestamp ? Number(beforeRaw.saleTimestamp) : undefined,
+            };
+            const afterRaw = data.after || undefined;
+            const after: SaleAuditSnapshot | undefined = afterRaw
+              ? {
+                  salesmanName: String(afterRaw.salesmanName || 'Unknown'),
+                  itemDescription: String(afterRaw.itemDescription || ''),
+                  amount: Math.round((Number(afterRaw.amount) || 0) * 100) / 100,
+                  paymentMethod: (afterRaw.paymentMethod || 'card') as PaymentMethod,
+                  dateKey: String(afterRaw.dateKey || data.saleDateKey || ''),
+                  notes: afterRaw.notes || undefined,
+                  operatorName: afterRaw.operatorName || undefined,
+                  saleTimestamp: afterRaw.saleTimestamp ? Number(afterRaw.saleTimestamp) : undefined,
+                }
+              : undefined;
+            const changes: SaleAuditFieldChange[] | undefined = Array.isArray(data.changes)
+              ? data.changes
+                  .filter((c: any) => c && typeof c.field === 'string')
+                  .map((c: any) => ({
+                    field: String(c.field),
+                    from: String(c.from ?? ''),
+                    to: String(c.to ?? ''),
+                  }))
+              : undefined;
+            const ts = Number(data.timestamp) || Date.now();
+            this.saleAuditLogsCache.set(docSnap.id, {
+              id: docSnap.id,
+              saleId: String(data.saleId || ''),
+              action,
+              timestamp: ts,
+              dateKey: data.dateKey || getLocalDateKey(new Date(ts)),
+              saleDateKey: data.saleDateKey || before.dateKey || getLocalDateKey(new Date(ts)),
+              performedBy: data.performedBy || undefined,
+              before,
+              after,
+              changes,
+              amountDelta: Math.round((Number(data.amountDelta) || 0) * 100) / 100,
+            });
+          });
+          for (const localId of Array.from(this.saleAuditLogsCache.keys())) {
+            if (!remoteAuditIds.has(localId)) {
+              this.saleAuditLogsCache.delete(localId);
+            }
+          }
+          this.notify();
+        },
+        (error) => {
+          console.warn('Sale audit logs Firestore listener error:', error);
+        }
+      );
+
+      // 14. Real-time Customer Want List & Pre-Orders listener
+      const wantListCol = collection(db, 'want_lists');
+      onSnapshot(
+        wantListCol,
+        (snapshot) => {
+          this.isCloudConnected = true;
+          this.lastSyncTimestamp = Date.now();
+          const remoteIds = new Set<string>();
+          snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            remoteIds.add(docSnap.id);
+            const createdAt = Number(data.createdAt) || Date.now();
+            this.wantListCache.set(docSnap.id, {
+              id: docSnap.id,
+              customerName: String(data.customerName || 'Customer'),
+              customerPhone: data.customerPhone || undefined,
+              requestType: data.requestType === 'pre_order' ? 'pre_order' : 'want_list',
+              itemDescription: String(data.itemDescription || ''),
+              setOrDetails: data.setOrDetails || undefined,
+              maxBudget:
+                data.maxBudget !== undefined && data.maxBudget !== null
+                  ? Math.round(Number(data.maxBudget) * 100) / 100
+                  : undefined,
+              depositPaid:
+                data.depositPaid !== undefined && data.depositPaid !== null
+                  ? Math.round(Number(data.depositPaid) * 100) / 100
+                  : undefined,
+              vendorName: data.vendorName || undefined,
+              priority: data.priority === 'high' ? 'high' : 'normal',
+              status: (['hunting', 'found', 'contacted', 'fulfilled', 'cancelled'].includes(data.status)
+                ? data.status
+                : 'hunting') as WantListStatus,
+              notes: data.notes || undefined,
+              operatorName: data.operatorName || undefined,
+              createdAt,
+              updatedAt: Number(data.updatedAt) || createdAt,
+              dateKey: data.dateKey || getLocalDateKey(new Date(createdAt)),
+            });
+          });
+          for (const localId of Array.from(this.wantListCache.keys())) {
+            if (!remoteIds.has(localId)) {
+              this.wantListCache.delete(localId);
+            }
+          }
+          this.notify();
+        },
+        (error) => {
+          console.warn('Want list Firestore listener error:', error);
+        }
+      );
+
+      // 15. Real-time ACE Grading Submissions listener
+      const aceGradingCol = collection(db, 'ace_grading_submissions');
+      onSnapshot(
+        aceGradingCol,
+        (snapshot) => {
+          this.isCloudConnected = true;
+          this.lastSyncTimestamp = Date.now();
+          const remoteIds = new Set<string>();
+          snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            remoteIds.add(docSnap.id);
+            const createdAt = Number(data.createdAt) || Date.now();
+            this.aceGradingCache.set(docSnap.id, {
+              id: docSnap.id,
+              ownerType: data.ownerType === 'vendor' ? 'vendor' : 'customer',
+              ownerName: String(data.ownerName || 'Customer'),
+              customerPhone: data.customerPhone || undefined,
+              cardDescription: String(data.cardDescription || ''),
+              batchName: data.batchName || undefined,
+              serviceTier: (['Standard', 'Plus', 'Premier', 'Ultra', 'Bulk'].includes(data.serviceTier)
+                ? data.serviceTier
+                : 'Standard') as AceServiceTier,
+              labelStyle: (['ACE Label', 'Colour Match', 'Standard Label'].includes(data.labelStyle)
+                ? data.labelStyle
+                : 'ACE Label') as AceLabelStyle,
+              status: ([
+                'ready_to_send',
+                'sent_to_ace',
+                'at_ace',
+                'returned_ready',
+                'collected',
+              ].includes(data.status)
+                ? data.status
+                : 'ready_to_send') as AceGradingStatus,
+              gradingFee: Math.round((Number(data.gradingFee) || 0) * 100) / 100,
+              feePaid: Boolean(data.feePaid),
+              sentDateKey: data.sentDateKey || undefined,
+              expectedReturnDateKey: data.expectedReturnDateKey || undefined,
+              returnedDateKey: data.returnedDateKey || undefined,
+              gradeReceived: data.gradeReceived || undefined,
+              certNumber: data.certNumber || undefined,
+              notes: data.notes || undefined,
+              operatorName: data.operatorName || undefined,
+              createdAt,
+              updatedAt: Number(data.updatedAt) || createdAt,
+              dateKey: data.dateKey || getLocalDateKey(new Date(createdAt)),
+            });
+          });
+          for (const localId of Array.from(this.aceGradingCache.keys())) {
+            if (!remoteIds.has(localId)) {
+              this.aceGradingCache.delete(localId);
+            }
+          }
+          this.notify();
+        },
+        (error) => {
+          console.warn('ACE grading Firestore listener error:', error);
         }
       );
     } catch (e) {
@@ -2189,6 +2442,77 @@ class CloudSalesDatabase {
     };
 
     this.salesCache.set(id, updated);
+
+    // Record audit entry if any key sale fields actually changed
+    const formatMethodLabel = (m: PaymentMethod) =>
+      m === 'traded_out' ? 'Trade Out' : m === 'online' ? 'Online' : m === 'cash' ? 'Cash' : 'Card';
+
+    const changes: SaleAuditFieldChange[] = [];
+    if (existing.salesmanName !== updated.salesmanName) {
+      changes.push({ field: 'Vendor', from: existing.salesmanName, to: updated.salesmanName });
+    }
+    if (existing.itemDescription !== updated.itemDescription) {
+      changes.push({ field: 'Item', from: existing.itemDescription, to: updated.itemDescription });
+    }
+    if (Math.abs(existing.amount - updated.amount) >= 0.005) {
+      changes.push({
+        field: 'Amount',
+        from: `£${existing.amount.toFixed(2)}`,
+        to: `£${updated.amount.toFixed(2)}`,
+      });
+    }
+    if (existing.paymentMethod !== updated.paymentMethod) {
+      changes.push({
+        field: 'Payment Method',
+        from: formatMethodLabel(existing.paymentMethod),
+        to: formatMethodLabel(updated.paymentMethod),
+      });
+    }
+    if (existing.dateKey !== updated.dateKey) {
+      changes.push({ field: 'Sale Date', from: existing.dateKey, to: updated.dateKey });
+    }
+    const prevNotes = (existing.notes || '').trim();
+    const nextNotes = (updated.notes || '').trim();
+    if (prevNotes !== nextNotes) {
+      changes.push({ field: 'Notes', from: prevNotes || '—', to: nextNotes || '—' });
+    }
+
+    if (changes.length > 0) {
+      const now = Date.now();
+      const auditEntry: SaleAuditLogEntry = {
+        id: 'audit_' + now + '_' + Math.random().toString(36).substring(2, 8),
+        saleId: id,
+        action: 'edited',
+        timestamp: now,
+        dateKey: getLocalDateKey(new Date(now)),
+        saleDateKey: existing.dateKey,
+        performedBy: getDeviceOperator() || undefined,
+        before: {
+          salesmanName: existing.salesmanName,
+          itemDescription: existing.itemDescription,
+          amount: existing.amount,
+          paymentMethod: existing.paymentMethod,
+          dateKey: existing.dateKey,
+          notes: existing.notes,
+          operatorName: existing.operatorName,
+          saleTimestamp: existing.timestamp,
+        },
+        after: {
+          salesmanName: updated.salesmanName,
+          itemDescription: updated.itemDescription,
+          amount: updated.amount,
+          paymentMethod: updated.paymentMethod,
+          dateKey: updated.dateKey,
+          notes: updated.notes,
+          operatorName: updated.operatorName,
+          saleTimestamp: updated.timestamp,
+        },
+        changes,
+        amountDelta: Math.round((updated.amount - existing.amount) * 100) / 100,
+      };
+      this.recordSaleAuditLog(auditEntry);
+    }
+
     this.notify();
 
     try {
@@ -2213,6 +2537,32 @@ class CloudSalesDatabase {
   public async deleteSale(id: string) {
     const existing = this.salesCache.get(id);
     this.salesCache.delete(id);
+
+    // Record audit entry for deleted sale
+    if (existing) {
+      const now = Date.now();
+      const auditEntry: SaleAuditLogEntry = {
+        id: 'audit_' + now + '_' + Math.random().toString(36).substring(2, 8),
+        saleId: id,
+        action: 'deleted',
+        timestamp: now,
+        dateKey: getLocalDateKey(new Date(now)),
+        saleDateKey: existing.dateKey,
+        performedBy: getDeviceOperator() || undefined,
+        before: {
+          salesmanName: existing.salesmanName,
+          itemDescription: existing.itemDescription,
+          amount: existing.amount,
+          paymentMethod: existing.paymentMethod,
+          dateKey: existing.dateKey,
+          notes: existing.notes,
+          operatorName: existing.operatorName,
+          saleTimestamp: existing.timestamp,
+        },
+        amountDelta: -Math.round(existing.amount * 100) / 100,
+      };
+      this.recordSaleAuditLog(auditEntry);
+    }
 
     // If this sale was linked to an online inventory card, revert card back to available stock
     if (existing?.onlineCardId) {
@@ -5154,6 +5504,134 @@ class CloudSalesDatabase {
         });
       });
 
+      const auditSnap = await getDocs(collection(db, 'sale_audit_logs'));
+      auditSnap.forEach((docSnap) => {
+        const data = docSnap.data();
+        const action: SaleAuditAction = data.action === 'deleted' ? 'deleted' : 'edited';
+        const beforeRaw = data.before || {};
+        const before: SaleAuditSnapshot = {
+          salesmanName: String(beforeRaw.salesmanName || 'Unknown'),
+          itemDescription: String(beforeRaw.itemDescription || ''),
+          amount: Math.round((Number(beforeRaw.amount) || 0) * 100) / 100,
+          paymentMethod: (beforeRaw.paymentMethod || 'card') as PaymentMethod,
+          dateKey: String(beforeRaw.dateKey || data.saleDateKey || ''),
+          notes: beforeRaw.notes || undefined,
+          operatorName: beforeRaw.operatorName || undefined,
+          saleTimestamp: beforeRaw.saleTimestamp ? Number(beforeRaw.saleTimestamp) : undefined,
+        };
+        const afterRaw = data.after || undefined;
+        const after: SaleAuditSnapshot | undefined = afterRaw
+          ? {
+              salesmanName: String(afterRaw.salesmanName || 'Unknown'),
+              itemDescription: String(afterRaw.itemDescription || ''),
+              amount: Math.round((Number(afterRaw.amount) || 0) * 100) / 100,
+              paymentMethod: (afterRaw.paymentMethod || 'card') as PaymentMethod,
+              dateKey: String(afterRaw.dateKey || data.saleDateKey || ''),
+              notes: afterRaw.notes || undefined,
+              operatorName: afterRaw.operatorName || undefined,
+              saleTimestamp: afterRaw.saleTimestamp ? Number(afterRaw.saleTimestamp) : undefined,
+            }
+          : undefined;
+        const changes: SaleAuditFieldChange[] | undefined = Array.isArray(data.changes)
+          ? data.changes
+              .filter((c: any) => c && typeof c.field === 'string')
+              .map((c: any) => ({
+                field: String(c.field),
+                from: String(c.from ?? ''),
+                to: String(c.to ?? ''),
+              }))
+          : undefined;
+        const ts = Number(data.timestamp) || Date.now();
+        this.saleAuditLogsCache.set(docSnap.id, {
+          id: docSnap.id,
+          saleId: String(data.saleId || ''),
+          action,
+          timestamp: ts,
+          dateKey: data.dateKey || getLocalDateKey(new Date(ts)),
+          saleDateKey: data.saleDateKey || before.dateKey || getLocalDateKey(new Date(ts)),
+          performedBy: data.performedBy || undefined,
+          before,
+          after,
+          changes,
+          amountDelta: Math.round((Number(data.amountDelta) || 0) * 100) / 100,
+        });
+      });
+
+      // 14. Want List & Pre-Orders
+      const wantSnap = await getDocs(collection(db, 'want_lists'));
+      wantSnap.forEach((docSnap) => {
+        const data = docSnap.data();
+        const createdAt = Number(data.createdAt) || Date.now();
+        this.wantListCache.set(docSnap.id, {
+          id: docSnap.id,
+          customerName: String(data.customerName || 'Customer'),
+          customerPhone: data.customerPhone || undefined,
+          requestType: data.requestType === 'pre_order' ? 'pre_order' : 'want_list',
+          itemDescription: String(data.itemDescription || ''),
+          setOrDetails: data.setOrDetails || undefined,
+          maxBudget:
+            data.maxBudget !== undefined && data.maxBudget !== null
+              ? Math.round(Number(data.maxBudget) * 100) / 100
+              : undefined,
+          depositPaid:
+            data.depositPaid !== undefined && data.depositPaid !== null
+              ? Math.round(Number(data.depositPaid) * 100) / 100
+              : undefined,
+          vendorName: data.vendorName || undefined,
+          priority: data.priority === 'high' ? 'high' : 'normal',
+          status: (['hunting', 'found', 'contacted', 'fulfilled', 'cancelled'].includes(data.status)
+            ? data.status
+            : 'hunting') as WantListStatus,
+          notes: data.notes || undefined,
+          operatorName: data.operatorName || undefined,
+          createdAt,
+          updatedAt: Number(data.updatedAt) || createdAt,
+          dateKey: data.dateKey || getLocalDateKey(new Date(createdAt)),
+        });
+      });
+
+      // 15. ACE Grading Submissions
+      const aceSnap = await getDocs(collection(db, 'ace_grading_submissions'));
+      aceSnap.forEach((docSnap) => {
+        const data = docSnap.data();
+        const createdAt = Number(data.createdAt) || Date.now();
+        this.aceGradingCache.set(docSnap.id, {
+          id: docSnap.id,
+          ownerType: data.ownerType === 'vendor' ? 'vendor' : 'customer',
+          ownerName: String(data.ownerName || 'Customer'),
+          customerPhone: data.customerPhone || undefined,
+          cardDescription: String(data.cardDescription || ''),
+          batchName: data.batchName || undefined,
+          serviceTier: (['Standard', 'Plus', 'Premier', 'Ultra', 'Bulk'].includes(data.serviceTier)
+            ? data.serviceTier
+            : 'Standard') as AceServiceTier,
+          labelStyle: (['ACE Label', 'Colour Match', 'Standard Label'].includes(data.labelStyle)
+            ? data.labelStyle
+            : 'ACE Label') as AceLabelStyle,
+          status: ([
+            'ready_to_send',
+            'sent_to_ace',
+            'at_ace',
+            'returned_ready',
+            'collected',
+          ].includes(data.status)
+            ? data.status
+            : 'ready_to_send') as AceGradingStatus,
+          gradingFee: Math.round((Number(data.gradingFee) || 0) * 100) / 100,
+          feePaid: Boolean(data.feePaid),
+          sentDateKey: data.sentDateKey || undefined,
+          expectedReturnDateKey: data.expectedReturnDateKey || undefined,
+          returnedDateKey: data.returnedDateKey || undefined,
+          gradeReceived: data.gradeReceived || undefined,
+          certNumber: data.certNumber || undefined,
+          notes: data.notes || undefined,
+          operatorName: data.operatorName || undefined,
+          createdAt,
+          updatedAt: Number(data.updatedAt) || createdAt,
+          dateKey: data.dateKey || getLocalDateKey(new Date(createdAt)),
+        });
+      });
+
       this.isCloudConnected = true;
       this.lastSyncTimestamp = Date.now();
       this.saveToStorage();
@@ -5705,6 +6183,569 @@ class CloudSalesDatabase {
     } catch (e) {
       console.warn('Gift card deleted locally; Firestore sync pending:', e);
     }
+  }
+
+  // --- Deleted & Edited Sales Audit Log Methods ---
+
+  private recordSaleAuditLog(entry: SaleAuditLogEntry) {
+    this.saleAuditLogsCache.set(entry.id, entry);
+
+    const payload: Record<string, any> = {
+      id: entry.id,
+      saleId: entry.saleId,
+      action: entry.action,
+      timestamp: entry.timestamp,
+      dateKey: entry.dateKey,
+      saleDateKey: entry.saleDateKey,
+      before: {
+        salesmanName: entry.before.salesmanName,
+        itemDescription: entry.before.itemDescription,
+        amount: entry.before.amount,
+        paymentMethod: entry.before.paymentMethod,
+        dateKey: entry.before.dateKey,
+        ...(entry.before.notes ? { notes: entry.before.notes } : {}),
+        ...(entry.before.operatorName ? { operatorName: entry.before.operatorName } : {}),
+        ...(entry.before.saleTimestamp ? { saleTimestamp: entry.before.saleTimestamp } : {}),
+      },
+      amountDelta: entry.amountDelta,
+    };
+
+    if (entry.performedBy) payload.performedBy = entry.performedBy;
+    if (entry.after) {
+      payload.after = {
+        salesmanName: entry.after.salesmanName,
+        itemDescription: entry.after.itemDescription,
+        amount: entry.after.amount,
+        paymentMethod: entry.after.paymentMethod,
+        dateKey: entry.after.dateKey,
+        ...(entry.after.notes ? { notes: entry.after.notes } : {}),
+        ...(entry.after.operatorName ? { operatorName: entry.after.operatorName } : {}),
+        ...(entry.after.saleTimestamp ? { saleTimestamp: entry.after.saleTimestamp } : {}),
+      };
+    }
+    if (entry.changes && entry.changes.length > 0) {
+      payload.changes = entry.changes;
+    }
+
+    setDoc(doc(db, 'sale_audit_logs', entry.id), payload).catch((e) => {
+      console.warn('Audit log saved locally; Firestore sync pending:', e);
+    });
+  }
+
+  public getSaleAuditLogs(): SaleAuditLogEntry[] {
+    return Array.from(this.saleAuditLogsCache.values()).sort((a, b) => b.timestamp - a.timestamp);
+  }
+
+  public getSaleAuditSummary(logs?: SaleAuditLogEntry[]): SaleAuditSummary {
+    const list = logs || this.getSaleAuditLogs();
+    const todayKey = getLocalDateKey();
+    let editedCount = 0;
+    let deletedCount = 0;
+    let deletedValuePence = 0;
+    let editedDeltaPence = 0;
+    let todayEventsCount = 0;
+
+    for (const entry of list) {
+      if (entry.dateKey === todayKey) todayEventsCount += 1;
+      if (entry.action === 'deleted') {
+        deletedCount += 1;
+        deletedValuePence += Math.round((entry.before.amount || 0) * 100);
+      } else {
+        editedCount += 1;
+        editedDeltaPence += Math.round((entry.amountDelta || 0) * 100);
+      }
+    }
+
+    return {
+      totalEvents: list.length,
+      editedCount,
+      deletedCount,
+      deletedValueTotal: deletedValuePence / 100,
+      editedNetDelta: editedDeltaPence / 100,
+      netRevenueImpact: (editedDeltaPence - deletedValuePence) / 100,
+      todayEventsCount,
+    };
+  }
+
+  public exportSaleAuditLogsToCsv(logs?: SaleAuditLogEntry[]): string {
+    const list = logs || this.getSaleAuditLogs();
+    const headers = [
+      'Audit ID',
+      'Action',
+      'Action Date',
+      'Action Time',
+      'Performed By (Till User)',
+      'Sale ID',
+      'Original Sale Date',
+      'Original Vendor',
+      'Original Item',
+      'Original Amount (£)',
+      'Original Payment',
+      'New Vendor',
+      'New Item',
+      'New Amount (£)',
+      'New Payment',
+      'Net Impact (£)',
+      'Changes Summary',
+    ];
+
+    const esc = (v: string | undefined) => `"${(v || '').replace(/"/g, '""')}"`;
+
+    const rows = list.map((entry) => {
+      const changesText =
+        entry.action === 'deleted'
+          ? 'Sale deleted'
+          : (entry.changes || []).map((c) => `${c.field}: ${c.from} -> ${c.to}`).join(' | ');
+      return [
+        entry.id,
+        entry.action.toUpperCase(),
+        entry.dateKey,
+        new Date(entry.timestamp).toLocaleTimeString(),
+        esc(entry.performedBy || 'Unknown'),
+        entry.saleId,
+        entry.saleDateKey,
+        esc(entry.before.salesmanName),
+        esc(entry.before.itemDescription),
+        entry.before.amount.toFixed(2),
+        entry.before.paymentMethod.toUpperCase(),
+        esc(entry.after?.salesmanName || ''),
+        esc(entry.after?.itemDescription || ''),
+        entry.after ? entry.after.amount.toFixed(2) : '',
+        entry.after ? entry.after.paymentMethod.toUpperCase() : '',
+        entry.amountDelta.toFixed(2),
+        esc(changesText),
+      ].join(',');
+    });
+
+    return [headers.join(','), ...rows].join('\n');
+  }
+
+  // --- Customer Pre-Orders & Want List Tracker ---
+
+  public getWantListItems(): WantListItem[] {
+    return Array.from(this.wantListCache.values()).sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  public getWantListOverview(): WantListOverview {
+    const items = this.getWantListItems();
+    let activeCount = 0;
+    let preOrderCount = 0;
+    let foundReadyCount = 0;
+    let fulfilledCount = 0;
+    let depositsPence = 0;
+
+    for (const item of items) {
+      if (item.status === 'fulfilled') {
+        fulfilledCount += 1;
+      } else if (item.status !== 'cancelled') {
+        activeCount += 1;
+        if (item.requestType === 'pre_order') preOrderCount += 1;
+        if (item.status === 'found' || item.status === 'contacted') foundReadyCount += 1;
+        if (item.depositPaid && item.depositPaid > 0) {
+          depositsPence += Math.round(item.depositPaid * 100);
+        }
+      }
+    }
+
+    return {
+      activeCount,
+      preOrderCount,
+      foundReadyCount,
+      fulfilledCount,
+      totalDeposits: depositsPence / 100,
+    };
+  }
+
+  public async createWantListItem(input: {
+    customerName: string;
+    customerPhone?: string;
+    requestType: WantListRequestType;
+    itemDescription: string;
+    setOrDetails?: string;
+    maxBudget?: number;
+    depositPaid?: number;
+    vendorName?: string;
+    priority?: WantListPriority;
+    notes?: string;
+    dateKey?: string;
+  }): Promise<WantListItem> {
+    const now = Date.now();
+    const id = 'want_' + Math.random().toString(36).substring(2, 9) + now.toString(36);
+    const operatorName = getDeviceOperator() || undefined;
+    const item: WantListItem = {
+      id,
+      customerName: input.customerName.trim(),
+      customerPhone: input.customerPhone?.trim() || undefined,
+      requestType: input.requestType === 'pre_order' ? 'pre_order' : 'want_list',
+      itemDescription: input.itemDescription.trim(),
+      setOrDetails: input.setOrDetails?.trim() || undefined,
+      maxBudget:
+        input.maxBudget !== undefined && !isNaN(input.maxBudget) && input.maxBudget > 0
+          ? Math.round(input.maxBudget * 100) / 100
+          : undefined,
+      depositPaid:
+        input.depositPaid !== undefined && !isNaN(input.depositPaid) && input.depositPaid > 0
+          ? Math.round(input.depositPaid * 100) / 100
+          : undefined,
+      vendorName: input.vendorName && input.vendorName !== 'all' ? input.vendorName.trim() : undefined,
+      priority: input.priority === 'high' ? 'high' : 'normal',
+      status: 'hunting',
+      notes: input.notes?.trim() || undefined,
+      operatorName,
+      createdAt: now,
+      updatedAt: now,
+      dateKey: input.dateKey || getLocalDateKey(new Date(now)),
+    };
+
+    this.wantListCache.set(id, item);
+    this.notify();
+
+    try {
+      const payload: Record<string, any> = {
+        customerName: item.customerName,
+        requestType: item.requestType,
+        itemDescription: item.itemDescription,
+        priority: item.priority,
+        status: item.status,
+        createdAt: item.createdAt,
+        updatedAt: item.updatedAt,
+        dateKey: item.dateKey,
+      };
+      if (item.customerPhone) payload.customerPhone = item.customerPhone;
+      if (item.setOrDetails) payload.setOrDetails = item.setOrDetails;
+      if (item.maxBudget !== undefined) payload.maxBudget = item.maxBudget;
+      if (item.depositPaid !== undefined) payload.depositPaid = item.depositPaid;
+      if (item.vendorName) payload.vendorName = item.vendorName;
+      if (item.notes) payload.notes = item.notes;
+      if (item.operatorName) payload.operatorName = item.operatorName;
+
+      await setDoc(doc(db, 'want_lists', id), payload);
+    } catch (e) {
+      console.warn('Want list item saved locally; Firestore sync pending:', e);
+    }
+
+    return item;
+  }
+
+  public async updateWantListItem(
+    id: string,
+    updates: Partial<Omit<WantListItem, 'id' | 'createdAt'>>
+  ): Promise<WantListItem | null> {
+    const existing = this.wantListCache.get(id);
+    if (!existing) return null;
+
+    const updated: WantListItem = {
+      ...existing,
+      ...updates,
+      id: existing.id,
+      createdAt: existing.createdAt,
+      updatedAt: Date.now(),
+    };
+
+    this.wantListCache.set(id, updated);
+    this.notify();
+
+    try {
+      const payload: Record<string, any> = {
+        customerName: updated.customerName,
+        requestType: updated.requestType,
+        itemDescription: updated.itemDescription,
+        priority: updated.priority,
+        status: updated.status,
+        createdAt: updated.createdAt,
+        updatedAt: updated.updatedAt,
+        dateKey: updated.dateKey,
+      };
+      if (updated.customerPhone) payload.customerPhone = updated.customerPhone;
+      if (updated.setOrDetails) payload.setOrDetails = updated.setOrDetails;
+      if (updated.maxBudget !== undefined) payload.maxBudget = updated.maxBudget;
+      if (updated.depositPaid !== undefined) payload.depositPaid = updated.depositPaid;
+      if (updated.vendorName) payload.vendorName = updated.vendorName;
+      if (updated.notes) payload.notes = updated.notes;
+      if (updated.operatorName) payload.operatorName = updated.operatorName;
+
+      await setDoc(doc(db, 'want_lists', id), payload);
+    } catch (e) {
+      console.warn('Want list update saved locally; Firestore sync pending:', e);
+    }
+
+    return updated;
+  }
+
+  public async deleteWantListItem(id: string): Promise<boolean> {
+    if (!this.wantListCache.has(id)) return false;
+    this.wantListCache.delete(id);
+    this.notify();
+
+    try {
+      await deleteDoc(doc(db, 'want_lists', id));
+    } catch (e) {
+      console.warn('Want list delete saved locally; Firestore sync pending:', e);
+    }
+    return true;
+  }
+
+  public exportWantListToCsv(items?: WantListItem[]): string {
+    const list = items || this.getWantListItems();
+    const esc = (v: string | undefined) => `"${(v || '').replace(/"/g, '""')}"`;
+    const headers = [
+      'Date Added',
+      'Type',
+      'Status',
+      'Priority',
+      'Customer Name',
+      'Phone / WhatsApp',
+      'Item Wanted',
+      'Set / Details',
+      'Budget / Price (£)',
+      'Deposit Paid (£)',
+      'Assigned Vendor',
+      'Notes',
+    ];
+    const rows = list.map((item) =>
+      [
+        item.dateKey,
+        item.requestType === 'pre_order' ? 'Pre-Order' : 'Want List',
+        item.status.toUpperCase(),
+        item.priority.toUpperCase(),
+        esc(item.customerName),
+        esc(item.customerPhone),
+        esc(item.itemDescription),
+        esc(item.setOrDetails),
+        item.maxBudget !== undefined ? item.maxBudget.toFixed(2) : '',
+        item.depositPaid !== undefined ? item.depositPaid.toFixed(2) : '',
+        esc(item.vendorName),
+        esc(item.notes),
+      ].join(',')
+    );
+    return [headers.join(','), ...rows].join('\n');
+  }
+
+  // --- ACE Grading Submission Tracker ---
+
+  public getAceGradingSubmissions(): AceGradingSubmission[] {
+    return Array.from(this.aceGradingCache.values()).sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  public getAceGradingOverview(): AceGradingOverview {
+    const subs = this.getAceGradingSubmissions();
+    let readyToSendCount = 0;
+    let inProgressCount = 0;
+    let returnedReadyCount = 0;
+    let collectedCount = 0;
+    let unpaidPence = 0;
+    let totalFeesPence = 0;
+
+    for (const s of subs) {
+      const feePence = Math.round((s.gradingFee || 0) * 100);
+      totalFeesPence += feePence;
+      if (!s.feePaid && s.status !== 'collected') {
+        unpaidPence += feePence;
+      }
+      if (s.status === 'ready_to_send') readyToSendCount += 1;
+      else if (s.status === 'sent_to_ace' || s.status === 'at_ace') inProgressCount += 1;
+      else if (s.status === 'returned_ready') returnedReadyCount += 1;
+      else if (s.status === 'collected') collectedCount += 1;
+    }
+
+    return {
+      totalSubmissions: subs.length,
+      readyToSendCount,
+      inProgressCount,
+      returnedReadyCount,
+      collectedCount,
+      unpaidFeesTotal: unpaidPence / 100,
+      totalFeesValue: totalFeesPence / 100,
+    };
+  }
+
+  public async createAceGradingSubmission(input: {
+    ownerType: AceGradingOwnerType;
+    ownerName: string;
+    customerPhone?: string;
+    cardDescription: string;
+    batchName?: string;
+    serviceTier: AceServiceTier;
+    labelStyle: AceLabelStyle;
+    status?: AceGradingStatus;
+    gradingFee: number;
+    feePaid: boolean;
+    sentDateKey?: string;
+    expectedReturnDateKey?: string;
+    notes?: string;
+    dateKey?: string;
+  }): Promise<AceGradingSubmission> {
+    const now = Date.now();
+    const id = 'ace_' + Math.random().toString(36).substring(2, 9) + now.toString(36);
+    const operatorName = getDeviceOperator() || undefined;
+    const sub: AceGradingSubmission = {
+      id,
+      ownerType: input.ownerType === 'vendor' ? 'vendor' : 'customer',
+      ownerName: input.ownerName.trim(),
+      customerPhone: input.customerPhone?.trim() || undefined,
+      cardDescription: input.cardDescription.trim(),
+      batchName: input.batchName?.trim() || undefined,
+      serviceTier: input.serviceTier,
+      labelStyle: input.labelStyle,
+      status: input.status || 'ready_to_send',
+      gradingFee: Math.round((Number(input.gradingFee) || 0) * 100) / 100,
+      feePaid: Boolean(input.feePaid),
+      sentDateKey: input.sentDateKey || undefined,
+      expectedReturnDateKey: input.expectedReturnDateKey || undefined,
+      notes: input.notes?.trim() || undefined,
+      operatorName,
+      createdAt: now,
+      updatedAt: now,
+      dateKey: input.dateKey || getLocalDateKey(new Date(now)),
+    };
+
+    this.aceGradingCache.set(id, sub);
+    this.notify();
+
+    try {
+      const payload: Record<string, any> = {
+        ownerType: sub.ownerType,
+        ownerName: sub.ownerName,
+        cardDescription: sub.cardDescription,
+        serviceTier: sub.serviceTier,
+        labelStyle: sub.labelStyle,
+        status: sub.status,
+        gradingFee: sub.gradingFee,
+        feePaid: sub.feePaid,
+        createdAt: sub.createdAt,
+        updatedAt: sub.updatedAt,
+        dateKey: sub.dateKey,
+      };
+      if (sub.customerPhone) payload.customerPhone = sub.customerPhone;
+      if (sub.batchName) payload.batchName = sub.batchName;
+      if (sub.sentDateKey) payload.sentDateKey = sub.sentDateKey;
+      if (sub.expectedReturnDateKey) payload.expectedReturnDateKey = sub.expectedReturnDateKey;
+      if (sub.notes) payload.notes = sub.notes;
+      if (sub.operatorName) payload.operatorName = sub.operatorName;
+
+      await setDoc(doc(db, 'ace_grading_submissions', id), payload);
+    } catch (e) {
+      console.warn('ACE grading submission saved locally; Firestore sync pending:', e);
+    }
+
+    return sub;
+  }
+
+  public async updateAceGradingSubmission(
+    id: string,
+    updates: Partial<Omit<AceGradingSubmission, 'id' | 'createdAt'>>
+  ): Promise<AceGradingSubmission | null> {
+    const existing = this.aceGradingCache.get(id);
+    if (!existing) return null;
+
+    const updated: AceGradingSubmission = {
+      ...existing,
+      ...updates,
+      id: existing.id,
+      createdAt: existing.createdAt,
+      updatedAt: Date.now(),
+    };
+
+    // Auto-stamp sent / returned date keys if advancing stages
+    if (updated.status === 'sent_to_ace' && !updated.sentDateKey) {
+      updated.sentDateKey = getLocalDateKey();
+    }
+    if (updated.status === 'returned_ready' && !updated.returnedDateKey) {
+      updated.returnedDateKey = getLocalDateKey();
+    }
+
+    this.aceGradingCache.set(id, updated);
+    this.notify();
+
+    try {
+      const payload: Record<string, any> = {
+        ownerType: updated.ownerType,
+        ownerName: updated.ownerName,
+        cardDescription: updated.cardDescription,
+        serviceTier: updated.serviceTier,
+        labelStyle: updated.labelStyle,
+        status: updated.status,
+        gradingFee: updated.gradingFee,
+        feePaid: updated.feePaid,
+        createdAt: updated.createdAt,
+        updatedAt: updated.updatedAt,
+        dateKey: updated.dateKey,
+      };
+      if (updated.customerPhone) payload.customerPhone = updated.customerPhone;
+      if (updated.batchName) payload.batchName = updated.batchName;
+      if (updated.sentDateKey) payload.sentDateKey = updated.sentDateKey;
+      if (updated.expectedReturnDateKey) payload.expectedReturnDateKey = updated.expectedReturnDateKey;
+      if (updated.returnedDateKey) payload.returnedDateKey = updated.returnedDateKey;
+      if (updated.gradeReceived) payload.gradeReceived = updated.gradeReceived;
+      if (updated.certNumber) payload.certNumber = updated.certNumber;
+      if (updated.notes) payload.notes = updated.notes;
+      if (updated.operatorName) payload.operatorName = updated.operatorName;
+
+      await setDoc(doc(db, 'ace_grading_submissions', id), payload);
+    } catch (e) {
+      console.warn('ACE grading update saved locally; Firestore sync pending:', e);
+    }
+
+    return updated;
+  }
+
+  public async deleteAceGradingSubmission(id: string): Promise<boolean> {
+    if (!this.aceGradingCache.has(id)) return false;
+    this.aceGradingCache.delete(id);
+    this.notify();
+
+    try {
+      await deleteDoc(doc(db, 'ace_grading_submissions', id));
+    } catch (e) {
+      console.warn('ACE grading delete saved locally; Firestore sync pending:', e);
+    }
+    return true;
+  }
+
+  public exportAceGradingToCsv(submissions?: AceGradingSubmission[]): string {
+    const list = submissions || this.getAceGradingSubmissions();
+    const esc = (v: string | undefined) => `"${(v || '').replace(/"/g, '""')}"`;
+    const headers = [
+      'Logged Date',
+      'Batch / ACE Order',
+      'Owner Type',
+      'Customer / Vendor',
+      'Phone / WhatsApp',
+      'Card Description',
+      'ACE Tier',
+      'ACE Label',
+      'Status',
+      'Fee (£)',
+      'Paid',
+      'Sent Date',
+      'Expected Return',
+      'Returned Date',
+      'ACE Grade',
+      'Cert #',
+      'Notes',
+    ];
+    const rows = list.map((s) =>
+      [
+        s.dateKey,
+        esc(s.batchName),
+        s.ownerType.toUpperCase(),
+        esc(s.ownerName),
+        esc(s.customerPhone),
+        esc(s.cardDescription),
+        s.serviceTier,
+        s.labelStyle,
+        s.status.toUpperCase(),
+        s.gradingFee.toFixed(2),
+        s.feePaid ? 'YES' : 'NO',
+        s.sentDateKey || '',
+        s.expectedReturnDateKey || '',
+        s.returnedDateKey || '',
+        esc(s.gradeReceived),
+        esc(s.certNumber),
+        esc(s.notes),
+      ].join(',')
+    );
+    return [headers.join(','), ...rows].join('\n');
   }
 }
 

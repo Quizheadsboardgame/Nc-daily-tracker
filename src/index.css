@@ -108,12 +108,50 @@
   animation: nuclear-shake 0.42s linear infinite;
 }
 
+@keyframes tsunami-rumble {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-6px, 5px, 0) rotate(-0.35deg);
+  }
+  40% {
+    transform: translate3d(7px, -4px, 0) rotate(0.35deg);
+  }
+  60% {
+    transform: translate3d(-5px, -5px, 0) rotate(-0.25deg);
+  }
+  80% {
+    transform: translate3d(6px, 4px, 0) rotate(0.25deg);
+  }
+}
+
+@keyframes tsunami-bob {
+  0%, 100% {
+    transform: translateY(0px) rotate(-0.6deg);
+  }
+  50% {
+    transform: translateY(-9px) rotate(0.6deg);
+  }
+}
+
+.tsunami-rumble {
+  animation: tsunami-rumble 0.48s ease-in-out infinite;
+}
+
+.tsunami-bob {
+  animation: tsunami-bob 2.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fanfare-pop,
   .fanfare-shimmer,
-  .nuclear-shake {
+  .nuclear-shake,
+  .tsunami-rumble,
+  .tsunami-bob {
     animation: none;
   }
 }
+
 
 
