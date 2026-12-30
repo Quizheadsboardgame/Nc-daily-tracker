@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo, useEffect } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import {
   Tag,
   Banknote,
@@ -16,11 +16,12 @@ import {
   Split,
   Percent,
   ChevronDown,
+  Check,
 } from 'lucide-react';
 import { PaymentMethod, BasketItemInput, SplitPaymentBreakdown, StoreCreditCustomer, GiftCardRecord } from '../types';
 import { cloudDb, formatCurrency, isConnorVendor, isValidFourDigitItemNumber } from '../db/cloudDatabase';
-import { VendorDropdown } from './VendorDropdown';
 import { useCheckoutSound } from '../utils/sound';
+import { getVendorBoxPresentation } from '../utils/vendorColors';
 import { StoreCreditCheckoutPicker } from './StoreCreditCheckoutPicker';
 import { GiftCardCheckoutPicker } from './GiftCardCheckoutPicker';
 import {
@@ -122,18 +123,6 @@ export const NewSaleForm: React.FC<NewSaleFormProps> = ({
 
   const itemInputRef = useRef<HTMLInputElement>(null);
   const amountInputRef = useRef<HTMLInputElement>(null);
-
-  const [frequentVendors, setFrequentVendors] = useState<string[]>(
-    () => cloudDb.getFrequentVendors(3)
-  );
-
-  useEffect(() => {
-    const syncDbState = () => {
-      setFrequentVendors(cloudDb.getFrequentVendors(3));
-    };
-    syncDbState();
-    return cloudDb.subscribe(syncDbState);
-  }, [knownVendors]);
 
   const basketSubtotal = useMemo(
     () => Math.round(basketItems.reduce((sum, item) => sum + item.amount, 0) * 100) / 100,
@@ -877,55 +866,51 @@ export const NewSaleForm: React.FC<NewSaleFormProps> = ({
                 </button>
               </div>
             ) : (
-              <VendorDropdown
+              <div
                 id="select-vendor-name"
-                value={vendorName}
-                onChange={(val) => handleSelectVendor(val, false)}
-                vendors={knownVendors}
-                placeholder="-- Choose Vendor --"
-                hasError={Boolean(errors.vendor)}
-              />
+                role="radiogroup"
+                aria-label="Select vendor"
+                className={`grid grid-cols-2 sm:grid-cols-3 gap-1.5 w-full rounded-xl transition-all ${
+                  errors.vendor ? 'p-1.5 bg-rose-50/60 ring-1 ring-rose-400' : ''
+                }`}
+              >
+                {knownVendors.length === 0 ? (
+                  <div className="col-span-full py-3 px-3 rounded-xl border border-dashed border-zinc-300 text-center text-xs text-zinc-500">
+                    No vendors yet — click &ldquo;New Vendor&rdquo; to add one.
+                  </div>
+                ) : (
+                  knownVendors.map((vendor) => {
+                    const isSelected = vendorName.toLowerCase() === vendor.toLowerCase();
+                    const color = cloudDb.getVendorColor(vendor);
+                    const box = getVendorBoxPresentation(color, isSelected, 'light');
+                    return (
+                      <button
+                        key={vendor}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        id={`btn-form-vendor-quick-${vendor.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
+                        onClick={() => handleSelectVendor(vendor, true)}
+                        style={box.style}
+                        title={vendor}
+                        className={`relative min-w-0 min-h-[42px] px-2.5 py-2 rounded-xl border-2 text-xs font-extrabold flex items-center justify-center gap-1.5 text-center leading-tight transition-all cursor-pointer ${box.className}`}
+                      >
+                        {isSelected && (
+                          <span
+                            className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${box.checkBgClass}`}
+                          >
+                            <Check className="w-2.5 h-2.5 stroke-[3.5]" />
+                          </span>
+                        )}
+                        <span className="line-clamp-2 break-words">{vendor}</span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
             )}
 
             {errors.vendor && <p className="text-[11px] font-semibold text-rose-600">{errors.vendor}</p>}
-
-            {/* 1-Tap Top 3 Vendor Quick Buttons (Full width matching dropdown) */}
-            {frequentVendors.length > 0 && !isAddingInline && (
-              <div
-                className={`grid gap-1.5 w-full pt-1 ${
-                  frequentVendors.length === 1
-                    ? 'grid-cols-1'
-                    : frequentVendors.length === 2
-                    ? 'grid-cols-2'
-                    : 'grid-cols-3'
-                }`}
-                aria-label="Top 3 frequent vendors"
-              >
-                {frequentVendors.map((vendor) => {
-                  const isSelected = vendorName.toLowerCase() === vendor.toLowerCase();
-                  const color = cloudDb.getVendorColor(vendor);
-                  return (
-                    <button
-                      key={vendor}
-                      type="button"
-                      id={`btn-form-vendor-quick-${vendor.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
-                      onClick={() => handleSelectVendor(vendor, true)}
-                      className={`min-w-0 min-h-[34px] px-2 py-1 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                        isSelected
-                          ? 'bg-zinc-950 text-white border-zinc-950 shadow-xs'
-                          : 'bg-zinc-50 hover:bg-zinc-100 text-zinc-800 border-zinc-200'
-                      }`}
-                    >
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: color }}
-                      />
-                      <span className="truncate">{vendor}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
           </div>
 
           {/* Item Sold Description */}

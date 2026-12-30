@@ -3,6 +3,7 @@ import { Users, Banknote, CreditCard, ArrowLeftRight, Globe } from 'lucide-react
 import { VendorStat } from '../types';
 import { formatCurrency, cloudDb } from '../db/cloudDatabase';
 import { useTotalSalesAuth } from '../utils/auth';
+import { getVendorSwatchStyle, isRainbowColor, RAINBOW_GRADIENT } from '../utils/vendorColors';
 
 interface VendorBreakdownProps {
   vendors?: VendorStat[];
@@ -71,7 +72,7 @@ export const VendorBreakdown: React.FC<VendorBreakdownProps> = ({
                 <div className="flex items-center gap-2 truncate">
                   <span
                     className="w-3 h-3 rounded-full shrink-0 shadow-2xs"
-                    style={{ backgroundColor: vendorColor }}
+                    style={getVendorSwatchStyle(vendorColor)}
                   />
                   <span className="font-bold text-sm truncate max-w-[150px]" title={vendor.name}>
                     {vendor.name}
@@ -101,7 +102,11 @@ export const VendorBreakdown: React.FC<VendorBreakdownProps> = ({
                   className="h-full rounded-full transition-all"
                   style={{
                     width: `${relativeBar}%`,
-                    backgroundColor: isSelected ? '#34d399' : vendorColor,
+                    ...(isSelected
+                      ? { backgroundColor: '#34d399' }
+                      : isRainbowColor(vendorColor)
+                      ? { background: RAINBOW_GRADIENT }
+                      : { backgroundColor: vendorColor }),
                   }}
                 />
               </div>

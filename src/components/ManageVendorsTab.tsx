@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Users, UserPlus, Trash2, ShieldCheck, Palette, Check, RefreshCw } from 'lucide-react';
+import { Users, UserPlus, Trash2, ShieldCheck, Palette, Check } from 'lucide-react';
 import { PRESET_VENDOR_PALETTE, cloudDb } from '../db/cloudDatabase';
+import { getVendorSwatchStyle, getVendorColorHexInput, isLightColor } from '../utils/vendorColors';
 
 interface ManageVendorsTabProps {
   vendors: string[];
@@ -111,8 +112,10 @@ export const ManageVendorsTab: React.FC<ManageVendorsTabProps> = ({
               </label>
               <div className="flex items-center gap-2 mb-2">
                 <div
-                  className="w-8 h-8 rounded-xl flex items-center justify-center text-white shadow-xs ring-2 ring-zinc-900/10"
-                  style={{ backgroundColor: newVendorColor }}
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center shadow-xs ring-2 ring-zinc-900/10 ${
+                    isLightColor(newVendorColor) ? 'text-zinc-900' : 'text-white'
+                  }`}
+                  style={getVendorSwatchStyle(newVendorColor)}
                 >
                   <Palette className="w-4 h-4" />
                 </div>
@@ -129,7 +132,7 @@ export const ManageVendorsTab: React.FC<ManageVendorsTabProps> = ({
                   <input
                     type="color"
                     id="input-tab-new-vendor-custom-hex"
-                    value={newVendorColor}
+                    value={getVendorColorHexInput(newVendorColor)}
                     onChange={(e) => setNewVendorColor(e.target.value)}
                     className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent"
                   />
@@ -137,21 +140,24 @@ export const ManageVendorsTab: React.FC<ManageVendorsTabProps> = ({
               </div>
 
               {/* Swatch Grid */}
-              <div className="grid grid-cols-6 gap-2">
+              <div className="grid grid-cols-7 gap-2">
                 {PRESET_VENDOR_PALETTE.map((p) => {
                   const isSelected = newVendorColor.toLowerCase() === p.hex.toLowerCase();
+                  const lightSwatch = isLightColor(p.hex);
                   return (
                     <button
                       key={p.hex}
                       type="button"
                       onClick={() => setNewVendorColor(p.hex)}
                       className={`h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
-                        isSelected ? 'ring-2 ring-offset-2 ring-zinc-900 scale-105 shadow-xs' : 'hover:scale-105 opacity-85 hover:opacity-100'
+                        isSelected ? 'ring-2 ring-offset-2 ring-zinc-900 scale-105 shadow-xs' : 'hover:scale-105 opacity-90 hover:opacity-100'
                       }`}
-                      style={{ backgroundColor: p.hex }}
+                      style={getVendorSwatchStyle(p.hex)}
                       title={p.name}
                     >
-                      {isSelected && <Check className="w-4 h-4 text-white drop-shadow-xs" />}
+                      {isSelected && (
+                        <Check className={`w-4 h-4 drop-shadow-xs ${lightSwatch ? 'text-zinc-950' : 'text-white'}`} />
+                      )}
                     </button>
                   );
                 })}
@@ -204,8 +210,10 @@ export const ManageVendorsTab: React.FC<ManageVendorsTabProps> = ({
                       {/* Vendor Badge & Info */}
                       <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className="w-10 h-10 rounded-xl flex items-center justify-center text-white text-sm font-bold shadow-xs ring-1 ring-black/10 transition-transform hover:scale-105 cursor-pointer shrink-0"
-                          style={{ backgroundColor: vendorColor }}
+                          className={`w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold shadow-xs ring-1 ring-black/15 transition-transform hover:scale-105 cursor-pointer shrink-0 ${
+                            isLightColor(vendorColor) ? 'text-zinc-950' : 'text-white'
+                          }`}
+                          style={getVendorSwatchStyle(vendorColor)}
                           onClick={() => setSelectedVendorForColor(isEditingColor ? null : vendor)}
                           title="Click to change color"
                         >
@@ -217,7 +225,7 @@ export const ManageVendorsTab: React.FC<ManageVendorsTabProps> = ({
                             <h4 className="text-sm font-bold text-zinc-900 truncate">{vendor}</h4>
                             <span
                               className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
-                              style={{ backgroundColor: vendorColor }}
+                              style={getVendorSwatchStyle(vendorColor)}
                             />
                           </div>
                           <div className="flex items-center gap-2 text-xs text-zinc-500 flex-wrap">
@@ -286,7 +294,7 @@ export const ManageVendorsTab: React.FC<ManageVendorsTabProps> = ({
                             <input
                               type="color"
                               id={`tab-picker-${vendor}`}
-                              value={vendorColor}
+                              value={getVendorColorHexInput(vendorColor)}
                               onChange={(e) => handleUpdateColor(vendor, e.target.value)}
                               className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent"
                             />
@@ -309,7 +317,7 @@ export const ManageVendorsTab: React.FC<ManageVendorsTabProps> = ({
                               >
                                 <span
                                   className="w-3 h-3 rounded-full shrink-0"
-                                  style={{ backgroundColor: p.hex }}
+                                  style={getVendorSwatchStyle(p.hex)}
                                 />
                                 <span>{p.name}</span>
                                 {isCurrent && <Check className="w-3 h-3 ml-auto text-emerald-400" />}

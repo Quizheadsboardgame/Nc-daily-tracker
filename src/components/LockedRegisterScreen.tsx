@@ -11,9 +11,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Calendar,
-  ChevronDown,
   X,
-  Search,
   Plus,
   Volume2,
   VolumeX,
@@ -24,6 +22,7 @@ import {
   Split,
   Building2,
   EyeOff,
+  Check,
 } from 'lucide-react';
 import { PaymentMethod, TradeType, BasketItemInput, SplitPaymentBreakdown } from '../types';
 import {
@@ -37,6 +36,7 @@ import {
 import { PasscodeModal } from './PasscodeModal';
 import { VendorDayCheck } from './VendorDayCheck';
 import { playSaleBeep, useCheckoutSound, useAudioUnlockStatus, testMarioSound } from '../utils/sound';
+import { getVendorBoxPresentation, getVendorSwatchStyle } from '../utils/vendorColors';
 
 interface LockedRegisterScreenProps {
   onSaleRecorded?: () => void;
@@ -83,8 +83,6 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
   const [tradeCustomerName, setTradeCustomerName] = useState<string>('');
   const [tradeCustomerPhone, setTradeCustomerPhone] = useState<string>('');
   const [tradeNotes, setTradeNotes] = useState<string>('');
-  const [isTradeVendorDropdownOpen, setIsTradeVendorDropdownOpen] = useState(false);
-  const [tradeVendorSearch, setTradeVendorSearch] = useState('');
   const [isAddingTradeVendor, setIsAddingTradeVendor] = useState(false);
   const [newTradeVendorName, setNewTradeVendorName] = useState('');
 
@@ -108,32 +106,13 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
     tradeType: TradeType;
   } | null>(null);
 
-  // Searchable Vendor Dropdown state
-  const [isVendorDropdownOpen, setIsVendorDropdownOpen] = useState(false);
-  const [vendorSearch, setVendorSearch] = useState('');
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const tradeDropdownRef = useRef<HTMLDivElement>(null);
-
   // Form input refs
   const itemInputRef = useRef<HTMLInputElement>(null);
   const amountInputRef = useRef<HTMLInputElement>(null);
   const tradeItemInputRef = useRef<HTMLInputElement>(null);
 
-  // Filter vendors by search
-  const filteredVendors = knownVendors.filter((v) =>
-    v.toLowerCase().includes(vendorSearch.toLowerCase().trim())
-  );
-  const filteredTradeVendors = knownVendors.filter((v) =>
-    v.toLowerCase().includes(tradeVendorSearch.toLowerCase().trim())
-  );
-
-  const [frequentVendors, setFrequentVendors] = useState<string[]>(
-    () => cloudDb.getFrequentVendors(3)
-  );
-
   useEffect(() => {
     const syncDbState = () => {
-      setFrequentVendors(cloudDb.getFrequentVendors(3));
       setDbTick((prev) => prev + 1);
     };
     syncDbState();
@@ -192,20 +171,6 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
     setPokeballTapCount(0);
   };
 
-  // Close vendor dropdown on outside click
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setIsVendorDropdownOpen(false);
-      }
-      if (tradeDropdownRef.current && !tradeDropdownRef.current.contains(e.target as Node)) {
-        setIsTradeVendorDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
   const handleToggleMisc = (checked: boolean) => {
     if (isConnorVendor(selectedVendor)) {
       setIsMiscellaneous(false);
@@ -254,8 +219,6 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
 
   const handleSelectVendor = (vendor: string) => {
     setSelectedVendor(vendor);
-    setIsVendorDropdownOpen(false);
-    setVendorSearch('');
     setFormError(null);
 
     if (isConnorVendor(vendor)) {
@@ -491,7 +454,6 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
     setTradeVendor(clean);
     setNewTradeVendorName('');
     setIsAddingTradeVendor(false);
-    setIsTradeVendorDropdownOpen(false);
     tradeItemInputRef.current?.focus();
   };
 
@@ -822,118 +784,44 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
                 </button>
               </div>
 
-              {/* 1-Tap Top 3 Vendor Quick Buttons (Full width matching dropdown) */}
-              {frequentVendors.length > 0 && (
-                <div
-                  className={`grid gap-2 w-full mb-2.5 ${
-                    frequentVendors.length === 1
-                      ? 'grid-cols-1'
-                      : frequentVendors.length === 2
-                      ? 'grid-cols-2'
-                      : 'grid-cols-3'
-                  }`}
-                  aria-label="Top 3 frequent vendors"
-                >
-                  {frequentVendors.map((vendor) => {
+              {/* Full Grid of All Vendors */}
+              <div
+                role="radiogroup"
+                aria-label="Select vendor"
+                className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full"
+              >
+                {knownVendors.length === 0 ? (
+                  <div className="col-span-full p-4 rounded-2xl border border-dashed border-zinc-700 text-center text-xs text-zinc-400">
+                    No vendors available — tap &ldquo;Add New Vendor&rdquo; above.
+                  </div>
+                ) : (
+                  knownVendors.map((vendor) => {
                     const isSelected = selectedVendor.toLowerCase() === vendor.toLowerCase();
                     const color = cloudDb.getVendorColor(vendor);
+                    const box = getVendorBoxPresentation(color, isSelected, 'dark', 'emerald');
                     return (
                       <button
                         key={vendor}
                         type="button"
+                        role="radio"
+                        aria-checked={isSelected}
                         id={`btn-pos-vendor-quick-${vendor.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
                         onClick={() => handleSelectVendor(vendor)}
-                        className={`min-w-0 min-h-[40px] px-2.5 py-1.5 rounded-xl border-2 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-white text-zinc-950 border-emerald-400 ring-2 ring-emerald-400/50 shadow-md'
-                            : 'bg-zinc-950/90 text-zinc-100 border-zinc-700 hover:border-emerald-400/70 hover:bg-zinc-800'
-                        }`}
+                        style={box.style}
+                        title={vendor}
+                        className={`relative min-w-0 min-h-[48px] px-2.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 text-center leading-tight transition-all cursor-pointer ${box.className}`}
                       >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-white/40 shadow-2xs"
-                          style={{ backgroundColor: color }}
-                        />
-                        <span className="truncate">{vendor}</span>
+                        {isSelected && (
+                          <span
+                            className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${box.checkBgClass}`}
+                          >
+                            <Check className="w-2.5 h-2.5 stroke-[3.5]" />
+                          </span>
+                        )}
+                        <span className="line-clamp-2 break-words">{vendor}</span>
                       </button>
                     );
-                  })}
-                </div>
-              )}
-
-              {/* Vendor Selector Dropdown */}
-              <div className="relative" ref={dropdownRef}>
-                <button
-                  type="button"
-                  onClick={() => setIsVendorDropdownOpen(!isVendorDropdownOpen)}
-                  className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between transition-all cursor-pointer ${
-                    selectedVendor
-                      ? 'bg-zinc-950 border-emerald-500/60 ring-2 ring-emerald-500/20'
-                      : 'bg-zinc-950 border-zinc-700 hover:border-zinc-600'
-                  }`}
-                >
-                  {selectedVendor ? (
-                    <div className="flex items-center gap-2.5 truncate">
-                      <span
-                        className="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs"
-                        style={{ backgroundColor: cloudDb.getVendorColor(selectedVendor) }}
-                      />
-                      <span className="font-bold text-sm text-white truncate">
-                        {selectedVendor}
-                      </span>
-                    </div>
-                  ) : (
-                    <span className="text-zinc-500 text-sm font-medium">
-                      Select vendor...
-                    </span>
-                  )}
-                  <ChevronDown className={`w-4 h-4 text-zinc-400 transition-transform ${isVendorDropdownOpen ? 'rotate-180' : ''}`} />
-                </button>
-
-                {/* Dropdown Menu */}
-                {isVendorDropdownOpen && (
-                  <div className="absolute left-0 right-0 top-full mt-2 z-50 bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl overflow-hidden p-2 space-y-1 animate-scale-up max-h-64 overflow-y-auto">
-                    <div className="relative mb-1">
-                      <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-zinc-500" />
-                      <input
-                        type="text"
-                        value={vendorSearch}
-                        onChange={(e) => setVendorSearch(e.target.value)}
-                        placeholder="Search vendors..."
-                        className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-zinc-950 border border-zinc-700 text-white placeholder-zinc-500 focus:outline-hidden focus:border-emerald-500"
-                        autoFocus
-                      />
-                    </div>
-
-                    {filteredVendors.length === 0 ? (
-                      <div className="p-3 text-center text-xs text-zinc-500">
-                        No vendor found matching "{vendorSearch}"
-                      </div>
-                    ) : (
-                      filteredVendors.map((vendor) => (
-                        <button
-                          key={vendor}
-                          type="button"
-                          onClick={() => handleSelectVendor(vendor)}
-                          className={`w-full px-3 py-2 rounded-xl text-left text-xs font-bold flex items-center justify-between transition-colors cursor-pointer ${
-                            selectedVendor === vendor
-                              ? 'bg-emerald-500/20 text-emerald-300'
-                              : 'text-zinc-200 hover:bg-zinc-800'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 truncate">
-                            <span
-                              className="w-3 h-3 rounded-full shrink-0"
-                              style={{ backgroundColor: cloudDb.getVendorColor(vendor) }}
-                            />
-                            <span className="truncate">{vendor}</span>
-                          </div>
-                          {selectedVendor === vendor && (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                          )}
-                        </button>
-                      ))
-                    )}
-                  </div>
+                  })
                 )}
               </div>
 
@@ -1125,7 +1013,7 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
                         <span className="text-[10px] font-bold text-zinc-500">#{idx + 1}</span>
                         <span
                           className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: cloudDb.getVendorColor(item.salesmanName) }}
+                          style={getVendorSwatchStyle(cloudDb.getVendorColor(item.salesmanName))}
                         />
                         <span className="font-bold text-white shrink-0">{item.salesmanName}</span>
                         <span className="text-zinc-600">•</span>
@@ -1421,127 +1309,49 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
                 </button>
               </div>
 
-              {/* 1-Tap Top 3 Vendor Quick Buttons (Trade-In, full width matching dropdown) */}
-              {frequentVendors.length > 0 && (
-                <div
-                  className={`grid gap-2 w-full mb-2.5 ${
-                    frequentVendors.length === 1
-                      ? 'grid-cols-1'
-                      : frequentVendors.length === 2
-                      ? 'grid-cols-2'
-                      : 'grid-cols-3'
-                  }`}
-                  aria-label="Top 3 frequent trade vendors"
-                >
-                  {frequentVendors.map((vendor) => {
+              {/* Full Grid of All Vendors (Trade-In) */}
+              <div
+                id="btn-lockscreen-trade-vendor-select"
+                role="radiogroup"
+                aria-label="Select vendor taking trade"
+                className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full"
+              >
+                {knownVendors.length === 0 ? (
+                  <div className="col-span-full p-4 rounded-2xl border border-dashed border-zinc-700 text-center text-xs text-zinc-400">
+                    No vendors available — tap &ldquo;Add New Vendor&rdquo; above.
+                  </div>
+                ) : (
+                  knownVendors.map((vendor) => {
                     const isSelected = tradeVendor.toLowerCase() === vendor.toLowerCase();
                     const color = cloudDb.getVendorColor(vendor);
+                    const box = getVendorBoxPresentation(color, isSelected, 'dark', 'amber');
                     return (
                       <button
                         key={`trade-${vendor}`}
                         type="button"
+                        role="radio"
+                        aria-checked={isSelected}
                         id={`btn-pos-trade-vendor-quick-${vendor.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
                         onClick={() => {
                           setTradeVendor(vendor);
-                          setIsTradeVendorDropdownOpen(false);
                           setFormError(null);
                           tradeItemInputRef.current?.focus();
                         }}
-                        className={`min-w-0 min-h-[40px] px-2.5 py-1.5 rounded-xl border-2 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-white text-zinc-950 border-amber-400 ring-2 ring-amber-400/50 shadow-md'
-                            : 'bg-zinc-950/90 text-zinc-100 border-zinc-700 hover:border-amber-400/70 hover:bg-zinc-800'
-                        }`}
+                        style={box.style}
+                        title={vendor}
+                        className={`relative min-w-0 min-h-[48px] px-2.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 text-center leading-tight transition-all cursor-pointer ${box.className}`}
                       >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-white/40 shadow-2xs"
-                          style={{ backgroundColor: color }}
-                        />
-                        <span className="truncate">{vendor}</span>
+                        {isSelected && (
+                          <span
+                            className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${box.checkBgClass}`}
+                          >
+                            <Check className="w-2.5 h-2.5 stroke-[3.5]" />
+                          </span>
+                        )}
+                        <span className="line-clamp-2 break-words">{vendor}</span>
                       </button>
                     );
-                  })}
-                </div>
-              )}
-
-              <div className="relative" ref={tradeDropdownRef}>
-                <button
-                  type="button"
-                  id="btn-lockscreen-trade-vendor-select"
-                  onClick={() => setIsTradeVendorDropdownOpen(!isTradeVendorDropdownOpen)}
-                  className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between transition-all cursor-pointer ${
-                    tradeVendor
-                      ? 'bg-zinc-950 border-amber-500/60 ring-2 ring-amber-500/20'
-                      : 'bg-zinc-950 border-zinc-700 hover:border-zinc-600'
-                  }`}
-                >
-                  {tradeVendor ? (
-                    <div className="flex items-center gap-2.5 truncate">
-                      <span
-                        className="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs"
-                        style={{ backgroundColor: cloudDb.getVendorColor(tradeVendor) }}
-                      />
-                      <span className="font-bold text-sm text-white truncate">
-                        {tradeVendor}
-                      </span>
-                    </div>
-                  ) : (
-                    <span className="text-zinc-500 text-sm font-medium">
-                      Select vendor taking trade...
-                    </span>
-                  )}
-                  <ChevronDown className={`w-4 h-4 text-zinc-400 transition-transform ${isTradeVendorDropdownOpen ? 'rotate-180' : ''}`} />
-                </button>
-
-                {isTradeVendorDropdownOpen && (
-                  <div className="absolute left-0 right-0 top-full mt-2 z-50 bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl overflow-hidden p-2 space-y-1 animate-scale-up max-h-64 overflow-y-auto">
-                    <div className="relative mb-1">
-                      <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-zinc-500" />
-                      <input
-                        type="text"
-                        value={tradeVendorSearch}
-                        onChange={(e) => setTradeVendorSearch(e.target.value)}
-                        placeholder="Search vendors..."
-                        className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-zinc-950 border border-zinc-700 text-white placeholder-zinc-500 focus:outline-hidden focus:border-amber-500"
-                        autoFocus
-                      />
-                    </div>
-
-                    {filteredTradeVendors.length === 0 ? (
-                      <div className="p-3 text-center text-xs text-zinc-500">
-                        No vendor found matching &ldquo;{tradeVendorSearch}&rdquo;
-                      </div>
-                    ) : (
-                      filteredTradeVendors.map((vendor) => (
-                        <button
-                          key={vendor}
-                          type="button"
-                          onClick={() => {
-                            setTradeVendor(vendor);
-                            setIsTradeVendorDropdownOpen(false);
-                            setTradeVendorSearch('');
-                            tradeItemInputRef.current?.focus();
-                          }}
-                          className={`w-full px-3 py-2 rounded-xl text-left text-xs font-bold flex items-center justify-between transition-colors cursor-pointer ${
-                            tradeVendor === vendor
-                              ? 'bg-amber-500/20 text-amber-300'
-                              : 'text-zinc-200 hover:bg-zinc-800'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 truncate">
-                            <span
-                              className="w-3 h-3 rounded-full shrink-0"
-                              style={{ backgroundColor: cloudDb.getVendorColor(vendor) }}
-                            />
-                            <span className="truncate">{vendor}</span>
-                          </div>
-                          {tradeVendor === vendor && (
-                            <CheckCircle2 className="w-4 h-4 text-amber-400" />
-                          )}
-                        </button>
-                      ))
-                    )}
-                  </div>
+                  })
                 )}
               </div>
 

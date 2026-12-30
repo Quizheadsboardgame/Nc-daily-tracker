@@ -17,6 +17,7 @@ import {
 import { SaleRecord, PaymentMethod } from '../types';
 import { formatCurrency, cloudDb } from '../db/cloudDatabase';
 import { VendorDropdown } from './VendorDropdown';
+import { getVendorSwatchStyle } from '../utils/vendorColors';
 
 interface SalesListProps {
   sales: SaleRecord[];
@@ -296,7 +297,7 @@ export const SalesList: React.FC<SalesListProps> = ({
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         className="w-3 h-3 rounded-full shrink-0 shadow-2xs border border-white ring-1 ring-zinc-900/15"
-                        style={{ backgroundColor: vendorColor }}
+                        style={getVendorSwatchStyle(vendorColor)}
                       />
                       <span className="font-bold text-xs text-zinc-900 truncate">
                         {sale.salesmanName}
@@ -475,7 +476,7 @@ export const SalesList: React.FC<SalesListProps> = ({
                       <div className="flex items-center gap-2">
                         <span
                           className="w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs"
-                          style={{ backgroundColor: vendorColor }}
+                          style={getVendorSwatchStyle(vendorColor)}
                         />
                         <span>{sale.salesmanName}</span>
                       </div>

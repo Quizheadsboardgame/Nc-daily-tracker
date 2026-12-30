@@ -77,36 +77,79 @@ import {
 } from '../utils/sound';
 import { getDeviceOperator } from '../utils/deviceOperator';
 
-export const DEFAULT_PRELOADED_VENDORS = ['Pete', 'Kieron', 'Newtons', 'Roy', 'Connor', 'Charlie'];
+export const DEFAULT_PRELOADED_VENDORS = [
+  'Charlie',
+  'Connor',
+  'Fabio',
+  'Issac',
+  'Kieron',
+  'Mitch',
+  'Newtons Accessories and corner',
+  'Newtons cards',
+  'Ollie',
+  'Pete',
+  'Roy',
+  'USA Ray',
+];
 export const DEFAULT_PRELOADED_SALESMEN = DEFAULT_PRELOADED_VENDORS;
 
 export const DEFAULT_VENDOR_COLORS: Record<string, string> = {
-  Pete: '#2563eb', // Royal Blue
-  Kieron: '#059669', // Emerald Green
-  Newtons: '#7c3aed', // Purple Violet
-  Roy: '#d97706', // Amber Gold
-  Connor: '#dc2626', // Ruby Red
-  Charlie: '#0891b2', // Teal Cyan
-  Issac: '#4f46e5', // Indigo
-  Isaac: '#4f46e5', // Indigo
-  Ollie: '#0d9488', // Teal
+  Charlie: '#f97316', // Orange
+  Connor: '#dc2626', // Red
+  Issac: '#d4af37', // Gold
+  Isaac: '#d4af37', // Gold alias
+  Kieron: '#facc15', // Yellow
+  Mitch: '#ec4899', // Pink
+  'Newtons cards': '#09090b', // Black
+  Newtons: '#09090b', // Black alias
+  'Newtons Accessories and corner': 'rainbow', // Rainbow
+  Ollie: '#ffffff', // White
+  Pete: '#2563eb', // Blue
+  Roy: '#16a34a', // Green
+  'USA Ray': '#9333ea', // Purple
+  Fabio: '#6b7280', // Grey
 };
 
+const REQUESTED_VENDOR_COLOR_OVERRIDES: Record<string, string> = {
+  charlie: '#f97316',
+  connor: '#dc2626',
+  issac: '#d4af37',
+  isaac: '#d4af37',
+  kieron: '#facc15',
+  mitch: '#ec4899',
+  'newtons cards': '#09090b',
+  newtons: '#09090b',
+  'newtons accessories and corner': 'rainbow',
+  ollie: '#ffffff',
+  pete: '#2563eb',
+  roy: '#16a34a',
+  'usa ray': '#9333ea',
+  fabio: '#6b7280',
+};
+
+const REQUESTED_ADDED_VENDORS: { name: string; color: string }[] = [
+  { name: 'Newtons Accessories and corner', color: 'rainbow' },
+  { name: 'Fabio', color: '#6b7280' },
+];
+
 export const PRESET_VENDOR_PALETTE = [
+  { name: 'Orange', hex: '#f97316' },
+  { name: 'Red', hex: '#dc2626' },
+  { name: 'Gold', hex: '#d4af37' },
+  { name: 'Yellow', hex: '#facc15' },
+  { name: 'Pink', hex: '#ec4899' },
+  { name: 'Black', hex: '#09090b' },
+  { name: 'Rainbow', hex: 'rainbow' },
+  { name: 'White', hex: '#ffffff' },
   { name: 'Blue', hex: '#2563eb' },
-  { name: 'Emerald', hex: '#059669' },
-  { name: 'Violet', hex: '#7c3aed' },
-  { name: 'Amber', hex: '#d97706' },
-  { name: 'Rose', hex: '#e11d48' },
+  { name: 'Green', hex: '#16a34a' },
+  { name: 'Purple', hex: '#9333ea' },
+  { name: 'Grey', hex: '#6b7280' },
   { name: 'Cyan', hex: '#0891b2' },
-  { name: 'Indigo', hex: '#4f46e5' },
-  { name: 'Pink', hex: '#db2777' },
-  { name: 'Lime', hex: '#65a30d' },
-  { name: 'Orange', hex: '#ea580c' },
-  { name: 'Slate', hex: '#475569' },
   { name: 'Teal', hex: '#0d9488' },
 ];
 
+const STORAGE_VENDOR_PALETTE_V2_FLAG = 'daily_sales_tracker_vendor_palette_v2_saved';
 const STORAGE_SALES_KEY = 'daily_sales_tracker_real_sales_v6';
 const STORAGE_TRADES_KEY = 'daily_sales_tracker_real_trades_v6';
 const STORAGE_SALESMEN_KEY = 'daily_sales_tracker_real_salesmen_v6';
@@ -301,6 +344,7 @@ class CloudSalesDatabase {
   private vendorColors: Map<string, string> = new Map(Object.entries(DEFAULT_VENDOR_COLORS));
   private removedVendors: Set<string> = new Set(['kerion']);
   private hasEnsuredPreloadedConnor: boolean = false;
+  private hasSyncedRequestedVendorPaletteV2: boolean = false;
   private listeners: Set<() => void> = new Set();
   public isCloudConnected: boolean = false;
   public lastSyncTimestamp: number = Date.now();
@@ -371,6 +415,26 @@ class CloudSalesDatabase {
         }
       }
       this.vendorColors.delete('Kerion');
+
+      // Apply requested vendor color palette & new vendors locally before initial Firestore sync
+      if (!localStorage.getItem(STORAGE_VENDOR_PALETTE_V2_FLAG)) {
+        for (const vendor of this.salesmenList) {
+          const override = REQUESTED_VENDOR_COLOR_OVERRIDES[vendor.trim().toLowerCase()];
+          if (override) {
+            this.vendorColors.set(vendor, override);
+          }
+        }
+        for (const added of REQUESTED_ADDED_VENDORS) {
+          if (
+            !this.removedVendors.has(added.name.toLowerCase()) &&
+            !this.salesmenList.some((n) => n.trim().toLowerCase() === added.name.toLowerCase())
+          ) {
+            this.salesmenList.push(added.name);
+          }
+          this.vendorColors.set(added.name, added.color);
+        }
+        this.salesmenList.sort();
+      }
 
       const storedSales = localStorage.getItem(STORAGE_SALES_KEY);
       if (storedSales) {
@@ -706,6 +770,61 @@ class CloudSalesDatabase {
                 },
                 { merge: true }
               ).catch((e) => console.warn('Could not seed Connor into Firestore salesmen:', e));
+            }
+          }
+
+          // One-time idempotent sync of requested vendor colors & newly added vendors to Firestore
+          const needsPaletteSync =
+            !this.hasSyncedRequestedVendorPaletteV2 &&
+            !localStorage.getItem(STORAGE_VENDOR_PALETTE_V2_FLAG);
+
+          if (needsPaletteSync) {
+            this.hasSyncedRequestedVendorPaletteV2 = true;
+            try {
+              localStorage.setItem(STORAGE_VENDOR_PALETTE_V2_FLAG, '1');
+            } catch {
+              // ignore storage error
+            }
+
+            const writes: Promise<void>[] = [];
+            snapshot.forEach((docSnap) => {
+              const data = docSnap.data();
+              const cleanName = typeof data.name === 'string' ? data.name.trim() : '';
+              if (!cleanName) return;
+              const targetColor = REQUESTED_VENDOR_COLOR_OVERRIDES[cleanName.toLowerCase()];
+              if (targetColor && data.color !== targetColor) {
+                this.vendorColors.set(cleanName, targetColor);
+                writes.push(updateDoc(docSnap.ref, { color: targetColor }));
+              }
+            });
+
+            for (const added of REQUESTED_ADDED_VENDORS) {
+              if (this.removedVendors.has(added.name.toLowerCase())) continue;
+              const existsInRemote = remoteNames.some(
+                (n) => n.trim().toLowerCase() === added.name.toLowerCase()
+              );
+              this.vendorColors.set(added.name, added.color);
+              if (!existsInRemote) {
+                remoteNames.push(added.name);
+                const docId = added.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+                writes.push(
+                  setDoc(
+                    doc(db, 'salesmen', docId),
+                    {
+                      name: added.name,
+                      color: added.color,
+                      createdAt: Date.now(),
+                    },
+                    { merge: true }
+                  )
+                );
+              }
+            }
+
+            if (writes.length > 0) {
+              Promise.all(writes).catch((e) =>
+                console.warn('Could not finish syncing vendor palette to Firestore:', e)
+              );
             }
           }
 

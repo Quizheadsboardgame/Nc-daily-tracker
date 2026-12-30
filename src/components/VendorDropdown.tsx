@@ -1,20 +1,25 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { ChevronDown, Check, Search, X } from 'lucide-react';
 import { cloudDb } from '../db/cloudDatabase';
+import { getVendorSwatchStyle } from '../utils/vendorColors';
 
 export function getVendorColorEmoji(hex?: string): string {
   if (!hex) return '⚪';
   const clean = hex.toLowerCase().trim();
+  if (clean === 'rainbow' || clean.startsWith('linear-gradient')) return '🌈';
+  if (clean === '#ffffff' || clean === '#fff' || clean === 'white') return '⚪';
+  if (clean === '#09090b' || clean === '#000000' || clean === '#000' || clean === 'black') return '⚫';
+  if (clean === '#facc15' || clean === '#d4af37' || clean.includes('yellow') || clean.includes('gold')) return '🟡';
   if (clean === '#2563eb' || clean.includes('blue')) return '🔵';
-  if (clean === '#059669' || clean === '#10b981' || clean.includes('green') || clean.includes('emerald')) return '🟢';
-  if (clean === '#7c3aed' || clean === '#8b5cf6' || clean.includes('violet') || clean.includes('purple')) return '🟣';
-  if (clean === '#d97706' || clean === '#f59e0b' || clean.includes('amber') || clean.includes('orange') || clean === '#ea580c') return '🟠';
+  if (clean === '#16a34a' || clean === '#059669' || clean === '#10b981' || clean.includes('green') || clean.includes('emerald')) return '🟢';
+  if (clean === '#9333ea' || clean === '#7c3aed' || clean === '#8b5cf6' || clean.includes('violet') || clean.includes('purple')) return '🟣';
+  if (clean === '#f97316' || clean === '#d97706' || clean === '#f59e0b' || clean.includes('amber') || clean.includes('orange') || clean === '#ea580c') return '🟠';
   if (clean === '#dc2626' || clean === '#e11d48' || clean.includes('red') || clean.includes('rose')) return '🔴';
   if (clean === '#0891b2' || clean === '#06b6d4' || clean.includes('cyan') || clean.includes('teal') || clean === '#0d9488') return '🔷';
   if (clean === '#4f46e5' || clean.includes('indigo')) return '🟣';
-  if (clean === '#db2777' || clean.includes('pink')) return '🌸';
+  if (clean === '#ec4899' || clean === '#db2777' || clean.includes('pink')) return '🩷';
   if (clean === '#65a30d' || clean.includes('lime')) return '🟢';
-  if (clean === '#475569' || clean.includes('slate') || clean.includes('gray')) return '⚫';
+  if (clean === '#6b7280' || clean === '#475569' || clean.includes('slate') || clean.includes('gray') || clean.includes('grey')) return '🔘';
   return '●';
 }
 
@@ -187,7 +192,7 @@ export const VendorDropdown: React.FC<VendorDropdownProps> = ({
               {/* Signature Colored Dot next to the vendor name */}
               <span
                 className="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs border border-white ring-1 ring-zinc-900/15 transition-transform"
-                style={{ backgroundColor: selectedVendorColor || '#2563eb' }}
+                style={getVendorSwatchStyle(selectedVendorColor || '#2563eb')}
                 aria-hidden="true"
               />
               <span className="truncate font-bold text-zinc-900">{value}</span>
@@ -338,7 +343,7 @@ export const VendorDropdown: React.FC<VendorDropdownProps> = ({
                     {/* Signature Brand Color Dot next to each vendor's name */}
                     <span
                       className="w-3.5 h-3.5 rounded-full shrink-0 shadow-2xs border border-white ring-1 ring-zinc-900/15 transition-transform"
-                      style={{ backgroundColor: color }}
+                      style={getVendorSwatchStyle(color)}
                       aria-hidden="true"
                     />
                     <span className="truncate flex-1 font-semibold text-zinc-900">{v}</span>

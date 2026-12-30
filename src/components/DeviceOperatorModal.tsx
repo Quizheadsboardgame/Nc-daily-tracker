@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { UserCheck, Plus, X, CheckCircle2, MonitorSmartphone } from 'lucide-react';
+import { UserCheck, Plus, X, Check, MonitorSmartphone } from 'lucide-react';
 import { cloudDb } from '../db/cloudDatabase';
+import { getVendorBoxPresentation } from '../utils/vendorColors';
 
 interface DeviceOperatorModalProps {
   isOpen: boolean;
@@ -105,36 +106,25 @@ export const DeviceOperatorModal: React.FC<DeviceOperatorModalProps> = ({
             {knownVendors.map((vendor) => {
               const color = cloudDb.getVendorColor(vendor);
               const isSelected = currentOperator.toLowerCase() === vendor.toLowerCase();
+              const box = getVendorBoxPresentation(color, isSelected, isDark ? 'dark' : 'light', 'emerald');
               return (
                 <button
                   key={vendor}
                   type="button"
                   id={`btn-device-operator-${vendor.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
                   onClick={() => handleChoose(vendor)}
-                  className={`min-h-[48px] px-3.5 py-2.5 rounded-2xl border-2 text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
-                    isSelected
-                      ? isDark
-                        ? 'bg-emerald-400 text-zinc-950 border-emerald-200 font-black shadow-lg shadow-emerald-500/25'
-                        : 'bg-zinc-950 text-white border-zinc-950 font-black shadow-md'
-                      : isDark
-                      ? 'bg-zinc-950 border-zinc-700 hover:border-emerald-400/70 hover:bg-zinc-800 text-white font-bold'
-                      : 'bg-zinc-50 border-zinc-200 hover:border-zinc-900 hover:bg-zinc-100 text-zinc-900 font-bold'
-                  }`}
+                  style={box.style}
+                  title={vendor}
+                  className={`min-h-[48px] px-3 py-2 rounded-2xl border-2 text-center flex items-center justify-center gap-1.5 font-extrabold transition-all cursor-pointer leading-tight ${box.className}`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className="w-3.5 h-3.5 rounded-full shrink-0 ring-1 ring-white/40"
-                      style={{ backgroundColor: color }}
-                    />
-                    <span className="text-xs sm:text-sm truncate">{vendor}</span>
-                  </div>
                   {isSelected && (
-                    <CheckCircle2
-                      className={`w-4 h-4 shrink-0 ${
-                        isDark ? 'text-zinc-950' : 'text-emerald-400'
-                      }`}
-                    />
+                    <span
+                      className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${box.checkBgClass}`}
+                    >
+                      <Check className="w-2.5 h-2.5 stroke-[3.5]" />
+                    </span>
                   )}
+                  <span className="text-xs sm:text-sm line-clamp-2 break-words">{vendor}</span>
                 </button>
               );
             })}
