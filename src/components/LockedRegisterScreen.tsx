@@ -40,6 +40,7 @@ import { playSaleBeep, useCheckoutSound, useAudioUnlockStatus, testMarioSound } 
 import { getVendorBoxPresentation, getVendorSwatchStyle } from '../utils/vendorColors';
 import { getDeviceOperator } from '../utils/deviceOperator';
 import { CustomerReceiptModal } from './CustomerReceiptModal';
+import { PosKeypad, PosCashTenderBar } from './PosKeypad';
 import {
   CustomerReceiptData,
   formatPaymentMethodLabel,
@@ -566,7 +567,7 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
     <div className="min-h-screen bg-zinc-950 text-white flex flex-col font-sans selection:bg-emerald-500 selection:text-zinc-950">
       {/* Top Bar - Compact POS Terminal Header */}
       <header className="border-b border-zinc-800/80 bg-zinc-900/95 backdrop-blur-md sticky top-0 z-30 shadow-sm">
-        <div className="max-w-5xl mx-auto px-2.5 sm:px-4 py-1.5 flex items-center justify-between gap-2">
+        <div className="max-w-6xl mx-auto px-2.5 sm:px-4 py-1.5 flex items-center justify-between gap-2">
           {/* Brand & Locked Badge */}
           <div className="flex items-center gap-2 min-w-0">
             <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-emerald-500/35 to-teal-500/25 border border-emerald-400/70 text-white flex items-center justify-center shrink-0">
@@ -653,8 +654,12 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
 
       {/* Main Terminal Body */}
       <main
-        className={`flex-1 w-full mx-auto px-3 sm:px-6 py-3 sm:py-4 space-y-3 sm:space-y-4 transition-[max-width] duration-200 ${
-          terminalMode === 'vendor-sales' && isVendorSalesUnlocked ? 'max-w-5xl' : 'max-w-3xl'
+        className={`flex-1 w-full mx-auto px-3 sm:px-5 py-3 sm:py-4 space-y-3 transition-[max-width] duration-200 ${
+          terminalMode === 'sale'
+            ? 'max-w-6xl'
+            : terminalMode === 'vendor-sales' && isVendorSalesUnlocked
+            ? 'max-w-5xl'
+            : 'max-w-3xl'
         }`}
       >
         {/* Terminal Mode Switcher: Record Sale vs Trade In (+ Vendor Sales when unlocked via 5-tap Pokéball) */}
@@ -793,529 +798,588 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
           </div>
         )}
 
-        {/* Sale Entry Terminal Card */}
+        {/* Sale Entry Terminal Card — Two-Pane Hardware POS Layout */}
         {terminalMode === 'sale' && (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-4 sm:p-7 shadow-2xl relative overflow-hidden ring-1 ring-white/5">
-          {/* Form */}
-          <form onSubmit={handleSubmitSale} className="space-y-5">
-            {/* 1. Vendor Selection */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-300">
-                  Vendor <span className="text-emerald-400">*</span>
-                </label>
-                <div className="flex items-center gap-2.5">
-                  {lastReceipt && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl relative overflow-hidden ring-1 ring-white/5">
+          <form onSubmit={handleSubmitSale} className="grid grid-cols-1 lg:grid-cols-12">
+            {/* LEFT PANE: Vendor Tile Bank, Item Entry & Tactile POS Keypad */}
+            <div className="lg:col-span-7 p-3.5 sm:p-5 lg:border-r border-zinc-800 space-y-4">
+              {/* 1. Vendor Selection */}
+              <div>
+                <div className="flex items-center justify-between mb-2 gap-2">
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-zinc-300">
+                    1. Vendor <span className="text-emerald-400">*</span>
+                  </label>
+                  <div className="flex items-center gap-2">
+                    {lastReceipt && (
+                      <button
+                        type="button"
+                        id="btn-pos-last-receipt"
+                        onClick={() => setIsReceiptModalOpen(true)}
+                        className="text-[11px] font-black text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <Receipt className="w-3.5 h-3.5" />
+                        <span>Last Receipt</span>
+                      </button>
+                    )}
                     <button
                       type="button"
-                      id="btn-pos-last-receipt"
-                      onClick={() => setIsReceiptModalOpen(true)}
-                      className="text-xs font-extrabold text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors"
+                      onClick={() => setIsAddingVendor((prev) => !prev)}
+                      className="text-[11px] font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer"
                     >
-                      <Receipt className="w-3.5 h-3.5" />
-                      <span>Last Receipt</span>
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Vendor</span>
                     </button>
+                  </div>
+                </div>
+
+                {/* Inline Vendor Quick Creator */}
+                {isAddingVendor && (
+                  <div className="mb-2.5 p-2.5 rounded-xl bg-zinc-950 border border-emerald-500/50 flex flex-wrap sm:flex-nowrap items-center gap-2 animate-fade-in">
+                    <input
+                      type="text"
+                      value={newVendorName}
+                      onChange={(e) => setNewVendorName(e.target.value)}
+                      placeholder="New vendor name..."
+                      className="flex-1 min-w-[140px] px-3 py-2 text-xs rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-hidden focus:border-emerald-500"
+                      autoFocus
+                    />
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={handleCreateVendor}
+                        disabled={!newVendorName.trim()}
+                        className="px-3.5 min-h-[36px] bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-zinc-950 font-black text-xs rounded-lg cursor-pointer"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsAddingVendor(false);
+                          setNewVendorName('');
+                        }}
+                        className="px-2.5 min-h-[36px] text-zinc-400 hover:text-white text-xs cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Full Grid of All Vendors (ALL CAPS, full-color boxes, top-seller order, Newtons Singles 1st) */}
+                <div
+                  role="radiogroup"
+                  aria-label="Select vendor"
+                  className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 w-full"
+                >
+                  {knownVendors.length === 0 ? (
+                    <div className="col-span-full p-4 rounded-xl border border-dashed border-zinc-700 text-center text-xs text-zinc-400">
+                      No vendors available — tap Add Vendor above.
+                    </div>
+                  ) : (
+                    knownVendors.map((vendor) => {
+                      const isSelected = selectedVendor.toLowerCase() === vendor.toLowerCase();
+                      const color = cloudDb.getVendorColor(vendor);
+                      const box = getVendorBoxPresentation(color, isSelected, 'dark', 'emerald');
+                      return (
+                        <button
+                          key={vendor}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          id={`btn-pos-vendor-quick-${vendor.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
+                          onClick={() => handleSelectVendor(vendor)}
+                          style={box.style}
+                          title={vendor}
+                          className={`relative min-w-0 min-h-[48px] px-2 py-2 rounded-xl border-2 text-xs font-black uppercase tracking-wide flex items-center justify-center gap-1.5 text-center leading-tight transition-all active:scale-[0.98] cursor-pointer ${box.className}`}
+                        >
+                          {isSelected && (
+                            <span
+                              className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${box.checkBgClass}`}
+                            >
+                              <Check className="w-2.5 h-2.5 stroke-[3.5]" />
+                            </span>
+                          )}
+                          <span className="line-clamp-2 break-words uppercase">{vendor}</span>
+                        </button>
+                      );
+                    })
                   )}
+                </div>
+              </div>
+
+              {/* 2. Item Description & Misc Toggle */}
+              <div className="pt-2 border-t border-zinc-800 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-zinc-300">
+                    <span>2. {isConnorSelected ? '4-Digit Item Number (Connor)' : 'Item Description'}</span>
+                    <span className="text-emerald-400">*</span>
+                  </label>
+                  <label
+                    title={
+                      isConnorSelected
+                        ? 'Miscellaneous cannot be used when Connor is selected — enter a 4-digit number'
+                        : 'Tick to record as Miscellaneous'
+                    }
+                    className={`flex items-center gap-1.5 text-xs font-bold select-none ${
+                      isConnorSelected
+                        ? 'text-zinc-500 cursor-not-allowed line-through opacity-70'
+                        : 'text-zinc-300 cursor-pointer'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isConnorSelected ? false : isMiscellaneous}
+                      disabled={isConnorSelected}
+                      onChange={(e) => {
+                        if (isConnorSelected) return;
+                        handleToggleMisc(e.target.checked);
+                      }}
+                      className="w-4 h-4 rounded border-zinc-700 bg-zinc-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer disabled:cursor-not-allowed"
+                    />
+                    <span>Miscellaneous</span>
+                  </label>
+                </div>
+
+                <div className="relative">
+                  <Tag className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" />
+                  <input
+                    ref={itemInputRef}
+                    type="text"
+                    inputMode={isConnorSelected ? 'numeric' : undefined}
+                    maxLength={isConnorSelected ? 4 : undefined}
+                    pattern={isConnorSelected ? '[0-9]{4}' : undefined}
+                    disabled={!isConnorSelected && isMiscellaneous}
+                    value={itemDescription}
+                    onChange={(e) => {
+                      const nextVal = isConnorSelected
+                        ? e.target.value.replace(/\D/g, '').slice(0, 4)
+                        : e.target.value;
+                      setItemDescription(nextVal);
+                      if (formError) setFormError(null);
+                    }}
+                    placeholder={
+                      isConnorSelected
+                        ? 'Enter 4-digit number (e.g. 1234)'
+                        : isMiscellaneous
+                        ? 'Miscellaneous'
+                        : 'e.g. Charizard Base Set, Boosters, Slab...'
+                    }
+                    className={`w-full pl-10 ${isConnorSelected ? 'pr-20 font-mono tracking-widest' : 'pr-4'} py-2.5 text-sm font-bold rounded-xl border transition-all ${
+                      !isConnorSelected && isMiscellaneous
+                        ? 'bg-zinc-800 text-zinc-400 border-zinc-700 cursor-not-allowed'
+                        : isConnorSelected && isConnorCodeValid
+                        ? 'bg-zinc-950 border-emerald-400 text-white placeholder-zinc-500 focus:outline-hidden focus:ring-2 focus:ring-emerald-500'
+                        : 'bg-zinc-950 border-zinc-700 text-white placeholder-zinc-500 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500'
+                    }`}
+                  />
+                  {isConnorSelected && (
+                    <span
+                      className={`absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-black px-2 py-0.5 rounded-md tabular-nums ${
+                        isConnorCodeValid
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : 'bg-amber-500/20 text-amber-200'
+                      }`}
+                    >
+                      {itemDescription.trim().length}/4{isConnorCodeValid ? ' ✓' : ''}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* 3. LCD Price Display + Add to Ticket + Built-in POS Keypad */}
+              <div className="pt-2 border-t border-zinc-800 space-y-2.5">
+                <label className="block text-[11px] font-black uppercase tracking-wider text-zinc-300">
+                  3. Price Keypad (£) <span className="text-emerald-400">*</span>
+                </label>
+
+                <div className="flex items-stretch gap-2">
+                  <div className="relative flex-1 min-w-0">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-2xl font-black font-mono text-emerald-400 pointer-events-none">
+                      £
+                    </span>
+                    <input
+                      ref={amountInputRef}
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      placeholder="0.00"
+                      className="w-full pl-10 pr-4 py-3 text-right text-2xl sm:text-3xl font-black font-mono tabular-nums tracking-tight rounded-xl border-2 border-zinc-700 bg-zinc-950 text-emerald-400 placeholder-zinc-600 focus:outline-hidden focus:border-emerald-500"
+                    />
+                  </div>
+
                   <button
                     type="button"
-                    onClick={() => setIsAddingVendor(true)}
-                    className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer"
+                    id="btn-pos-add-to-basket"
+                    onClick={handleAddToBasket}
+                    className="min-h-[54px] px-4 py-3 rounded-xl bg-indigo-500 hover:bg-indigo-400 active:scale-[0.98] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0"
+                    title="Add item to multi-item ticket before checkout"
                   >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add New Vendor</span>
+                    <ShoppingCart className="w-4 h-4 shrink-0" />
+                    <span>+ Add Item</span>
+                  </button>
+                </div>
+
+                <PosKeypad
+                  value={amount}
+                  onChange={(nextVal) => {
+                    setAmount(nextVal);
+                    if (formError) setFormError(null);
+                  }}
+                  theme="dark"
+                />
+              </div>
+            </div>
+
+            {/* RIGHT PANE: Live Order Ticket, Tender Pad & Giant Charge Button */}
+            <div className="lg:col-span-5 bg-zinc-950 p-3.5 sm:p-5 flex flex-col justify-between gap-4">
+              <div className="space-y-3.5">
+                {/* Ticket Total Display */}
+                <div className="rounded-xl bg-zinc-900 border border-zinc-800 p-3.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                    <span className="flex items-center gap-1.5">
+                      <Receipt className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>
+                        Current Ticket
+                        {basketItems.length > 0
+                          ? ` · ${basketItems.length} ${basketItems.length === 1 ? 'item' : 'items'}`
+                          : ''}
+                      </span>
+                    </span>
+                    {basketItems.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setBasketItems([])}
+                        className="text-rose-400 hover:text-rose-300 font-black cursor-pointer"
+                      >
+                        Clear Ticket
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                      Total Due
+                    </span>
+                    <span className="text-3xl sm:text-4xl font-black font-mono tabular-nums text-emerald-400 tracking-tight">
+                      {formatCurrency(checkoutTargetTotal)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Live Ticket Tape (Basket OR Single-Item Preview) */}
+                <div
+                  id="panel-pos-basket"
+                  className="rounded-xl bg-zinc-900/75 border border-zinc-800 overflow-hidden"
+                >
+                  {basketItems.length > 0 ? (
+                    <div className="max-h-44 overflow-y-auto divide-y divide-zinc-800/80">
+                      {basketItems.map((item, idx) => (
+                        <div key={item.id} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-[10px] font-mono font-bold text-zinc-500">
+                              {String(idx + 1).padStart(2, '0')}
+                            </span>
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={getVendorSwatchStyle(cloudDb.getVendorColor(item.salesmanName))}
+                            />
+                            <div className="min-w-0">
+                              <div className="font-black text-white uppercase truncate text-[11px]">
+                                {item.salesmanName}
+                              </div>
+                              <div className="text-zinc-400 truncate text-[11px]">
+                                {item.itemDescription}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="font-black font-mono text-emerald-300 tabular-nums">
+                              {formatCurrency(item.amount)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveBasketItem(item.id)}
+                              className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 cursor-pointer"
+                              aria-label={`Remove ${item.itemDescription}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="px-3.5 py-3 flex items-center justify-between gap-3">
+                      {selectedVendor || currentFieldAmount > 0 ? (
+                        <>
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {selectedVendor && (
+                              <span
+                                className="w-3 h-3 rounded-full shrink-0 border border-white/20"
+                                style={getVendorSwatchStyle(cloudDb.getVendorColor(selectedVendor))}
+                              />
+                            )}
+                            <div className="min-w-0">
+                              <div className="text-xs font-black uppercase text-white truncate">
+                                {selectedVendor || 'Select a vendor'}
+                              </div>
+                              <div className="text-[11px] text-zinc-400 truncate">
+                                {isMiscellaneous
+                                  ? 'Miscellaneous'
+                                  : itemDescription.trim() ||
+                                    (isConnorSelected ? '4-digit code needed' : 'Item description')}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="text-sm font-black font-mono tabular-nums text-emerald-300 shrink-0">
+                            {formatCurrency(currentFieldAmount)}
+                          </span>
+                        </>
+                      ) : (
+                        <div className="w-full text-center py-2 text-xs font-medium text-zinc-500">
+                          Tap a vendor &amp; punch price on the left pad
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. Payment Tender 2x2 Pad */}
+                <div className="space-y-2">
+                  <div className="text-[11px] font-black uppercase tracking-wider text-zinc-400">
+                    Payment Tender
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      id="btn-pos-method-cash"
+                      onClick={() => setPaymentMode('cash')}
+                      className={`min-h-[52px] px-3 py-2.5 rounded-xl border-2 text-left transition-all active:scale-[0.98] cursor-pointer flex items-center justify-between gap-2 ${
+                        paymentMode === 'cash'
+                          ? 'bg-emerald-400 border-emerald-200 text-zinc-950 shadow-md shadow-emerald-500/20'
+                          : 'bg-zinc-900 border-zinc-800 text-emerald-300 hover:border-emerald-500/50 hover:bg-zinc-800'
+                      }`}
+                    >
+                      <div>
+                        <div className="text-xs font-black uppercase tracking-wider">Cash</div>
+                        <div className={`text-[10px] font-bold ${paymentMode === 'cash' ? 'text-zinc-900' : 'text-zinc-400'}`}>
+                          Till / Notes
+                        </div>
+                      </div>
+                      <Banknote className="w-5 h-5 shrink-0" />
+                    </button>
+
+                    <button
+                      type="button"
+                      id="btn-pos-method-card"
+                      onClick={() => setPaymentMode('card')}
+                      className={`min-h-[52px] px-3 py-2.5 rounded-xl border-2 text-left transition-all active:scale-[0.98] cursor-pointer flex items-center justify-between gap-2 ${
+                        paymentMode === 'card'
+                          ? 'bg-sky-400 border-sky-200 text-zinc-950 shadow-md shadow-sky-500/20'
+                          : 'bg-zinc-900 border-zinc-800 text-sky-300 hover:border-sky-500/50 hover:bg-zinc-800'
+                      }`}
+                    >
+                      <div>
+                        <div className="text-xs font-black uppercase tracking-wider">Card</div>
+                        <div className={`text-[10px] font-bold ${paymentMode === 'card' ? 'text-zinc-900' : 'text-zinc-400'}`}>
+                          PDQ Reader
+                        </div>
+                      </div>
+                      <CreditCard className="w-5 h-5 shrink-0" />
+                    </button>
+
+                    <button
+                      type="button"
+                      id="btn-pos-method-traded-out"
+                      onClick={() => setPaymentMode('traded_out')}
+                      className={`min-h-[52px] px-3 py-2.5 rounded-xl border-2 text-left transition-all active:scale-[0.98] cursor-pointer flex items-center justify-between gap-2 ${
+                        paymentMode === 'traded_out'
+                          ? 'bg-amber-400 border-amber-200 text-zinc-950 shadow-md shadow-amber-500/20'
+                          : 'bg-zinc-900 border-zinc-800 text-amber-300 hover:border-amber-500/50 hover:bg-zinc-800'
+                      }`}
+                    >
+                      <div>
+                        <div className="text-xs font-black uppercase tracking-wider">Trade Out</div>
+                        <div className={`text-[10px] font-bold ${paymentMode === 'traded_out' ? 'text-zinc-900' : 'text-zinc-400'}`}>
+                          Card deal trade
+                        </div>
+                      </div>
+                      <ArrowLeftRight className="w-5 h-5 shrink-0" />
+                    </button>
+
+                    <button
+                      type="button"
+                      id="btn-pos-method-split"
+                      onClick={() => setPaymentMode('split')}
+                      className={`min-h-[52px] px-3 py-2.5 rounded-xl border-2 text-left transition-all active:scale-[0.98] cursor-pointer flex items-center justify-between gap-2 ${
+                        paymentMode === 'split'
+                          ? 'bg-cyan-400 border-cyan-200 text-zinc-950 shadow-md shadow-cyan-500/20'
+                          : 'bg-zinc-900 border-zinc-800 text-cyan-300 hover:border-cyan-500/50 hover:bg-zinc-800'
+                      }`}
+                    >
+                      <div>
+                        <div className="text-xs font-black uppercase tracking-wider">Split Pay</div>
+                        <div className={`text-[10px] font-bold ${paymentMode === 'split' ? 'text-zinc-900' : 'text-zinc-400'}`}>
+                          Mixed Tender
+                        </div>
+                      </div>
+                      <Split className="w-5 h-5 shrink-0" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Cash Change Calculator (when Cash is active) */}
+                {paymentMode === 'cash' && <PosCashTenderBar totalDue={checkoutTargetTotal} />}
+
+                {/* Split Payment Breakdown Box (POS Terminal) */}
+                {paymentMode === 'split' && (
+                  <div
+                    id="panel-pos-split-payment"
+                    className="rounded-xl bg-zinc-900 border border-cyan-400/50 p-3 space-y-2.5 animate-fade-in"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-black uppercase tracking-wider text-cyan-300">
+                        Split Breakdown
+                      </span>
+                      {checkoutTargetTotal > 0 && (
+                        <span
+                          className={`px-2 py-0.5 rounded-md font-black text-[11px] tabular-nums ${
+                            isSplitBalanced
+                              ? 'bg-emerald-400 text-zinc-950'
+                              : splitRemaining > 0
+                              ? 'bg-amber-400 text-zinc-950'
+                              : 'bg-rose-500 text-white'
+                          }`}
+                        >
+                          {isSplitBalanced
+                            ? 'Balanced ✓'
+                            : splitRemaining > 0
+                            ? `Rem: ${formatCurrency(splitRemaining)}`
+                            : `Over: ${formatCurrency(Math.abs(splitRemaining))}`}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      {(
+                        [
+                          { key: 'cash', label: 'Cash' },
+                          { key: 'card', label: 'Card' },
+                          { key: 'traded_out', label: 'Trade' },
+                        ] as const
+                      ).map(({ key, label }) => (
+                        <div key={key} className="space-y-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <label className="text-[10px] font-bold uppercase text-zinc-400">
+                              {label}
+                            </label>
+                            {checkoutTargetTotal > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => handleFillRemainder(key)}
+                                className="text-[10px] font-black text-zinc-950 bg-cyan-400 hover:bg-cyan-300 px-1.5 py-0.5 rounded cursor-pointer"
+                              >
+                                Rem
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={splitAmounts[key]}
+                            onChange={(e) => setSplitAmounts((prev) => ({ ...prev, [key]: e.target.value }))}
+                            placeholder="0.00"
+                            className="w-full px-2 py-1.5 text-xs font-black font-mono tabular-nums rounded-lg border border-zinc-700 focus:border-cyan-400 bg-zinc-950 text-white focus:outline-hidden"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 5. Giant POS CHARGE Button + Discreet 5-Tap Pokéball Trigger */}
+              <div className="pt-2 border-t border-zinc-800 space-y-2.5">
+                <button
+                  type="submit"
+                  id="btn-terminal-submit-sale"
+                  disabled={isSubmitting}
+                  className="w-full min-h-[58px] px-4 py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 active:scale-[0.99] disabled:opacity-50 text-zinc-950 font-black text-base sm:text-lg tracking-tight shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer text-center"
+                >
+                  <PlusCircle className="w-5 h-5 text-zinc-950 shrink-0 stroke-[2.5]" />
+                  <span className="truncate font-mono tabular-nums">
+                    {isSubmitting
+                      ? 'PROCESSING...'
+                      : basketItems.length > 0
+                      ? `CHARGE BASKET (${basketItems.length}) · ${formatCurrency(basketSubtotal)}`
+                      : paymentMode === 'split'
+                      ? `CHARGE SPLIT · ${formatCurrency(currentFieldAmount)}`
+                      : `CHARGE ${formatCurrency(currentFieldAmount)}`}
+                  </span>
+                </button>
+
+                {/* Discreet Pokéball 5-Quick-Tap Trigger for Private Vendor Portal */}
+                <div className="flex justify-center">
+                  <button
+                    type="button"
+                    id="btn-pokeball-vendor-portal"
+                    onClick={handlePokeballTap}
+                    aria-label="Pokéball"
+                    className={`w-9 h-9 rounded-full flex items-center justify-center transition-transform duration-150 cursor-pointer touch-manipulation select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 active:scale-90 ${
+                      pokeballTapCount === 0
+                        ? 'opacity-65 hover:opacity-100'
+                        : pokeballTapCount % 2 === 1
+                        ? 'opacity-100 -rotate-12 scale-105'
+                        : 'opacity-100 rotate-12 scale-105'
+                    }`}
+                  >
+                    <svg
+                      viewBox="0 0 32 32"
+                      className="w-6 h-6 drop-shadow-sm"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M 3 16 A 13 13 0 0 1 29 16 Z"
+                        fill="#ef4444"
+                        stroke="#18181b"
+                        strokeWidth="2"
+                      />
+                      <path
+                        d="M 29 16 A 13 13 0 0 1 3 16 Z"
+                        fill="#f4f4f5"
+                        stroke="#18181b"
+                        strokeWidth="2"
+                      />
+                      <line
+                        x1="3"
+                        y1="16"
+                        x2="29"
+                        y2="16"
+                        stroke="#18181b"
+                        strokeWidth="2.6"
+                      />
+                      <circle
+                        cx="16"
+                        cy="16"
+                        r="4.4"
+                        fill="#f4f4f5"
+                        stroke="#18181b"
+                        strokeWidth="2.2"
+                      />
+                      <circle
+                        cx="16"
+                        cy="16"
+                        r="2"
+                        fill={pokeballTapCount > 0 ? '#f87171' : '#d4d4d8'}
+                      />
+                    </svg>
                   </button>
                 </div>
               </div>
-
-              {/* Full Grid of All Vendors */}
-              <div
-                role="radiogroup"
-                aria-label="Select vendor"
-                className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full"
-              >
-                {knownVendors.length === 0 ? (
-                  <div className="col-span-full p-4 rounded-2xl border border-dashed border-zinc-700 text-center text-xs text-zinc-400">
-                    No vendors available — tap &ldquo;Add New Vendor&rdquo; above.
-                  </div>
-                ) : (
-                  knownVendors.map((vendor) => {
-                    const isSelected = selectedVendor.toLowerCase() === vendor.toLowerCase();
-                    const color = cloudDb.getVendorColor(vendor);
-                    const box = getVendorBoxPresentation(color, isSelected, 'dark', 'emerald');
-                    return (
-                      <button
-                        key={vendor}
-                        type="button"
-                        role="radio"
-                        aria-checked={isSelected}
-                        id={`btn-pos-vendor-quick-${vendor.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
-                        onClick={() => handleSelectVendor(vendor)}
-                        style={box.style}
-                        title={vendor}
-                        className={`relative min-w-0 min-h-[48px] px-2.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-black uppercase tracking-wide flex items-center justify-center gap-1.5 text-center leading-tight transition-all cursor-pointer ${box.className}`}
-                      >
-                        {isSelected && (
-                          <span
-                            className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${box.checkBgClass}`}
-                          >
-                            <Check className="w-2.5 h-2.5 stroke-[3.5]" />
-                          </span>
-                        )}
-                        <span className="line-clamp-2 break-words uppercase">{vendor}</span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-
-              {/* Inline Vendor Quick Creator */}
-              {isAddingVendor && (
-                <div className="mt-2.5 p-3 rounded-2xl bg-zinc-950 border border-emerald-500/50 flex flex-wrap sm:flex-nowrap items-center gap-2 animate-fade-in">
-                  <input
-                    type="text"
-                    value={newVendorName}
-                    onChange={(e) => setNewVendorName(e.target.value)}
-                    placeholder="New vendor name..."
-                    className="flex-1 min-w-[140px] px-3 py-2 text-xs rounded-xl bg-zinc-900 border border-zinc-700 text-white focus:outline-hidden focus:border-emerald-500"
-                    autoFocus
-                  />
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={handleCreateVendor}
-                      disabled={!newVendorName.trim()}
-                      className="px-3.5 min-h-[38px] bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-zinc-950 font-bold text-xs rounded-xl cursor-pointer"
-                    >
-                      Save
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsAddingVendor(false);
-                        setNewVendorName('');
-                      }}
-                      className="px-2.5 min-h-[38px] text-zinc-400 hover:text-white text-xs cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* 2. Item Description & Misc Toggle */}
-            <div>
-              <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-                <label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-300">
-                  <span>{isConnorSelected ? '4-Digit Item Number' : 'Item Description'}</span>
-                  <span className="text-emerald-400">*</span>
-                  {isConnorSelected && (
-                    <span className="text-[10px] font-black normal-case tracking-normal px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-200 border border-rose-400/60">
-                      Connor: 4 digits required
-                    </span>
-                  )}
-                </label>
-                <label
-                  title={
-                    isConnorSelected
-                      ? 'Miscellaneous cannot be used when Connor is selected — enter a 4-digit number'
-                      : 'Tick to record as Miscellaneous'
-                  }
-                  className={`flex items-center gap-1.5 text-xs font-semibold select-none ${
-                    isConnorSelected
-                      ? 'text-zinc-500 cursor-not-allowed line-through opacity-70'
-                      : 'text-zinc-300 cursor-pointer'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isConnorSelected ? false : isMiscellaneous}
-                    disabled={isConnorSelected}
-                    onChange={(e) => {
-                      if (isConnorSelected) return;
-                      handleToggleMisc(e.target.checked);
-                    }}
-                    className="w-4 h-4 rounded-md border-zinc-700 bg-zinc-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer disabled:cursor-not-allowed"
-                  />
-                  <span>Miscellaneous Sale</span>
-                </label>
-              </div>
-
-              <div className="relative">
-                <Tag className="w-4 h-4 absolute left-3.5 top-3.5 text-zinc-500 pointer-events-none" />
-                <input
-                  ref={itemInputRef}
-                  type="text"
-                  inputMode={isConnorSelected ? 'numeric' : undefined}
-                  maxLength={isConnorSelected ? 4 : undefined}
-                  pattern={isConnorSelected ? '[0-9]{4}' : undefined}
-                  disabled={!isConnorSelected && isMiscellaneous}
-                  value={itemDescription}
-                  onChange={(e) => {
-                    const nextVal = isConnorSelected
-                      ? e.target.value.replace(/\D/g, '').slice(0, 4)
-                      : e.target.value;
-                    setItemDescription(nextVal);
-                    if (formError) setFormError(null);
-                  }}
-                  placeholder={
-                    isConnorSelected
-                      ? 'Enter 4-digit number (e.g. 1234)'
-                      : isMiscellaneous
-                      ? 'Miscellaneous'
-                      : 'e.g. Charizard Base Set, Boosters, Slab...'
-                  }
-                  className={`w-full pl-10 ${isConnorSelected ? 'pr-20 font-mono tracking-widest' : 'pr-4'} py-3 text-sm font-bold rounded-2xl border transition-all ${
-                    !isConnorSelected && isMiscellaneous
-                      ? 'bg-zinc-800 text-zinc-400 border-zinc-700 cursor-not-allowed'
-                      : isConnorSelected && isConnorCodeValid
-                      ? 'bg-zinc-950 border-emerald-400 text-white placeholder-zinc-500 focus:outline-hidden focus:ring-2 focus:ring-emerald-500'
-                      : 'bg-zinc-950 border-zinc-700 text-white placeholder-zinc-500 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500'
-                  }`}
-                />
-                {isConnorSelected && (
-                  <span
-                    className={`absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-black px-2 py-0.5 rounded-lg tabular-nums border ${
-                      isConnorCodeValid
-                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/60'
-                        : 'bg-amber-500/20 text-amber-200 border-amber-400/60'
-                    }`}
-                  >
-                    {itemDescription.trim().length}/4{isConnorCodeValid ? ' ✓' : ''}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* 3. Sale Amount (£) + Add to Basket */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-300 mb-2">
-                Sale Amount (£) <span className="text-emerald-400">*</span>
-              </label>
-              <div className="flex flex-col sm:flex-row items-stretch gap-2.5">
-                <div className="relative flex-1 min-w-0">
-                  <span className="absolute left-4 top-3.5 text-xl font-black text-emerald-400 pointer-events-none">
-                    £
-                  </span>
-                  <input
-                    ref={amountInputRef}
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full pl-9 pr-4 py-3 text-2xl font-black tabular-nums tracking-tight rounded-2xl border border-zinc-700 bg-zinc-950 text-white placeholder-zinc-600 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  id="btn-pos-add-to-basket"
-                  onClick={handleAddToBasket}
-                  className="min-h-[48px] px-4 py-3 rounded-2xl bg-indigo-500 hover:bg-indigo-400 border border-indigo-300 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-lg shadow-indigo-500/30"
-                  title="Add item to multi-item basket before checkout"
-                >
-                  <ShoppingCart className="w-4 h-4 text-white shrink-0" />
-                  <span>+ Add to Basket</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Multi-Item Basket Card (POS Terminal) */}
-            {basketItems.length > 0 && (
-              <div
-                id="panel-pos-basket"
-                className="rounded-2xl bg-indigo-950/40 border border-indigo-500/50 p-3.5 sm:p-4 space-y-3 animate-fade-in"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <ShoppingCart className="w-4 h-4 text-indigo-400 shrink-0" />
-                    <span className="text-xs font-black uppercase tracking-wider text-indigo-200">
-                      Customer Basket ({basketItems.length} {basketItems.length === 1 ? 'item' : 'items'})
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-black text-white tabular-nums bg-zinc-950 px-2.5 py-1 rounded-lg border border-indigo-500/40">
-                      {formatCurrency(basketSubtotal)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setBasketItems([])}
-                      className="text-xs font-bold text-rose-400 hover:text-rose-300 px-2 py-1 cursor-pointer"
-                    >
-                      Clear
-                    </button>
-                  </div>
-                </div>
-
-                <div className="divide-y divide-zinc-800 bg-zinc-950/90 rounded-xl border border-zinc-800 overflow-hidden">
-                  {basketItems.map((item, idx) => (
-                    <div key={item.id} className="px-3 py-2.5 flex items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[10px] font-bold text-zinc-500">#{idx + 1}</span>
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={getVendorSwatchStyle(cloudDb.getVendorColor(item.salesmanName))}
-                        />
-                        <span className="font-bold text-white shrink-0">{item.salesmanName}</span>
-                        <span className="text-zinc-600">•</span>
-                        <span className="text-zinc-300 truncate">{item.itemDescription}</span>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-black text-emerald-300 tabular-nums">
-                          {formatCurrency(item.amount)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveBasketItem(item.id)}
-                          className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-zinc-900 cursor-pointer"
-                          aria-label={`Remove ${item.itemDescription}`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 4. Payment Method Selection (Cash, Card, Online, Trade Out, Split) */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-200 mb-2">
-                Payment Method <span className="text-emerald-400">*</span>
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <button
-                  type="button"
-                  id="btn-pos-method-cash"
-                  onClick={() => setPaymentMode('cash')}
-                  className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                    paymentMode === 'cash'
-                      ? 'bg-gradient-to-br from-emerald-400 to-green-500 border-emerald-200 ring-2 ring-emerald-400/40 text-zinc-950 shadow-lg shadow-emerald-500/35'
-                      : 'bg-emerald-500/15 border-emerald-400/60 text-emerald-100 hover:bg-emerald-500/25 hover:border-emerald-300'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black uppercase tracking-wider">Cash</span>
-                    <Banknote className={`w-4 h-4 ${paymentMode === 'cash' ? 'text-zinc-950' : 'text-emerald-300'}`} />
-                  </div>
-                  <span className={`text-[10px] font-bold ${paymentMode === 'cash' ? 'text-zinc-900' : 'text-emerald-300'}`}>Till / Notes</span>
-                </button>
-
-                <button
-                  type="button"
-                  id="btn-pos-method-card"
-                  onClick={() => setPaymentMode('card')}
-                  className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                    paymentMode === 'card'
-                      ? 'bg-gradient-to-br from-sky-400 to-blue-500 border-sky-200 ring-2 ring-sky-400/40 text-zinc-950 shadow-lg shadow-sky-500/35'
-                      : 'bg-sky-500/15 border-sky-400/60 text-sky-100 hover:bg-sky-500/25 hover:border-sky-300'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black uppercase tracking-wider">Card</span>
-                    <CreditCard className={`w-4 h-4 ${paymentMode === 'card' ? 'text-zinc-950' : 'text-sky-300'}`} />
-                  </div>
-                  <span className={`text-[10px] font-bold ${paymentMode === 'card' ? 'text-zinc-900' : 'text-sky-300'}`}>PDQ / Reader</span>
-                </button>
-
-                <button
-                  type="button"
-                  id="btn-pos-method-traded-out"
-                  onClick={() => setPaymentMode('traded_out')}
-                  className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                    paymentMode === 'traded_out'
-                      ? 'bg-gradient-to-br from-amber-400 to-orange-500 border-amber-200 ring-2 ring-amber-400/40 text-zinc-950 shadow-lg shadow-amber-500/35'
-                      : 'bg-amber-500/15 border-amber-400/60 text-amber-100 hover:bg-amber-500/25 hover:border-amber-300'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black uppercase tracking-wider">Trade Out</span>
-                    <ArrowLeftRight className={`w-4 h-4 ${paymentMode === 'traded_out' ? 'text-zinc-950' : 'text-amber-300'}`} />
-                  </div>
-                  <span className={`text-[10px] font-bold ${paymentMode === 'traded_out' ? 'text-zinc-900' : 'text-amber-300'}`}>Card deal trade</span>
-                </button>
-
-                <button
-                  type="button"
-                  id="btn-pos-method-split"
-                  onClick={() => setPaymentMode('split')}
-                  className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                    paymentMode === 'split'
-                      ? 'bg-gradient-to-br from-cyan-400 to-teal-400 border-cyan-200 ring-2 ring-cyan-400/40 text-zinc-950 shadow-lg shadow-cyan-500/35'
-                      : 'bg-cyan-500/15 border-cyan-400/60 text-cyan-100 hover:bg-cyan-500/25 hover:border-cyan-300'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black uppercase tracking-wider">Split Pay</span>
-                    <Split className={`w-4 h-4 ${paymentMode === 'split' ? 'text-zinc-950' : 'text-cyan-300'}`} />
-                  </div>
-                  <span className={`text-[10px] font-bold ${paymentMode === 'split' ? 'text-zinc-900' : 'text-cyan-300'}`}>Cash + Card mix</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Split Payment Breakdown Box (POS Terminal) */}
-            {paymentMode === 'split' && (
-              <div
-                id="panel-pos-split-payment"
-                className="rounded-2xl bg-cyan-500/15 border border-cyan-400/60 p-3.5 sm:p-4 space-y-3 animate-fade-in"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-cyan-200">
-                    <Split className="w-4 h-4 text-cyan-300" />
-                    <span>Split Breakdown</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="text-cyan-100">
-                      Target: <strong className="text-white tabular-nums">{formatCurrency(checkoutTargetTotal)}</strong>
-                    </span>
-                    {checkoutTargetTotal > 0 && (
-                      <span
-                        className={`px-2 py-0.5 rounded-md font-extrabold text-[11px] tabular-nums border ${
-                          isSplitBalanced
-                            ? 'bg-emerald-400 text-zinc-950 border-emerald-200'
-                            : splitRemaining > 0
-                            ? 'bg-amber-400 text-zinc-950 border-amber-200'
-                            : 'bg-rose-500 text-white border-rose-300'
-                        }`}
-                      >
-                        {isSplitBalanced
-                          ? 'Balanced ✓'
-                          : splitRemaining > 0
-                          ? `Rem: ${formatCurrency(splitRemaining)}`
-                          : `Over: ${formatCurrency(Math.abs(splitRemaining))}`}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {(
-                    [
-                      { key: 'cash', label: 'Cash (£)' },
-                      { key: 'card', label: 'Card (£)' },
-                      { key: 'traded_out', label: 'Trade Out (£)' },
-                    ] as const
-                  ).map(({ key, label }) => (
-                    <div
-                      key={key}
-                      className="bg-zinc-950 rounded-xl border border-cyan-500/40 p-2.5 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <label className="text-[11px] font-bold text-zinc-200">
-                          {label}
-                        </label>
-                        {checkoutTargetTotal > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => handleFillRemainder(key)}
-                            className="text-[10px] font-extrabold text-zinc-950 bg-cyan-400 hover:bg-cyan-300 px-1.5 py-0.5 rounded cursor-pointer"
-                          >
-                            Rem
-                          </button>
-                        )}
-                      </div>
-                      <div className="relative">
-                        <span className="absolute left-2.5 top-2 text-xs font-bold text-zinc-400 pointer-events-none">£</span>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={splitAmounts[key]}
-                          onChange={(e) => setSplitAmounts((prev) => ({ ...prev, [key]: e.target.value }))}
-                          placeholder="0.00"
-                          className="w-full pl-6 pr-2 py-1.5 text-sm font-black tabular-nums rounded-lg border border-zinc-700 focus:border-cyan-400 bg-zinc-900 text-white focus:outline-hidden"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 5. Big Submit Button */}
-            <button
-              type="submit"
-              id="btn-terminal-submit-sale"
-              disabled={isSubmitting}
-              className="w-full min-h-[48px] px-4 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-emerald-400 via-green-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 disabled:opacity-50 text-zinc-950 font-black text-sm sm:text-base shadow-xl shadow-emerald-500/30 transition-all flex items-center justify-center gap-2 cursor-pointer text-center"
-            >
-              <PlusCircle className="w-5 h-5 text-zinc-950 shrink-0" />
-              <span className="truncate">
-                {isSubmitting
-                  ? 'Adding to Ledger...'
-                  : basketItems.length > 0
-                  ? `Checkout Basket (${basketItems.length} items • ${formatCurrency(basketSubtotal)})`
-                  : paymentMode === 'split'
-                  ? `Record Split Sale (${formatCurrency(currentFieldAmount)})`
-                  : `Record & Add (${formatCurrency(currentFieldAmount)})`}
-              </span>
-            </button>
-
-            {/* Discreet Pokéball 5-Quick-Tap Trigger for Private Vendor Portal */}
-            <div className="pt-1 flex justify-center">
-              <button
-                type="button"
-                id="btn-pokeball-vendor-portal"
-                onClick={handlePokeballTap}
-                aria-label="Pokéball"
-                className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform duration-150 cursor-pointer touch-manipulation select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 active:scale-90 ${
-                  pokeballTapCount === 0
-                    ? 'opacity-70 hover:opacity-100'
-                    : pokeballTapCount % 2 === 1
-                    ? 'opacity-100 -rotate-12 scale-105'
-                    : 'opacity-100 rotate-12 scale-105'
-                }`}
-              >
-                <svg
-                  viewBox="0 0 32 32"
-                  className="w-7 h-7 drop-shadow-sm"
-                  aria-hidden="true"
-                >
-                  {/* Top Red Dome */}
-                  <path
-                    d="M 3 16 A 13 13 0 0 1 29 16 Z"
-                    fill="#ef4444"
-                    stroke="#18181b"
-                    strokeWidth="2"
-                  />
-                  {/* Bottom White Dome */}
-                  <path
-                    d="M 29 16 A 13 13 0 0 1 3 16 Z"
-                    fill="#f4f4f5"
-                    stroke="#18181b"
-                    strokeWidth="2"
-                  />
-                  {/* Center Band */}
-                  <line
-                    x1="3"
-                    y1="16"
-                    x2="29"
-                    y2="16"
-                    stroke="#18181b"
-                    strokeWidth="2.6"
-                  />
-                  {/* Outer Center Button */}
-                  <circle
-                    cx="16"
-                    cy="16"
-                    r="4.4"
-                    fill="#f4f4f5"
-                    stroke="#18181b"
-                    strokeWidth="2.2"
-                  />
-                  {/* Inner Center Button (subtle warm glow as quick taps build) */}
-                  <circle
-                    cx="16"
-                    cy="16"
-                    r="2"
-                    fill={pokeballTapCount > 0 ? '#f87171' : '#d4d4d8'}
-                  />
-                </svg>
-              </button>
             </div>
           </form>
         </div>

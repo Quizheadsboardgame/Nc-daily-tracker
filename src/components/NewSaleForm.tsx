@@ -18,11 +18,13 @@ import {
   ChevronDown,
   Check,
   Receipt,
+  StickyNote,
+  Wallet,
 } from 'lucide-react';
 import { PaymentMethod, BasketItemInput, SplitPaymentBreakdown, StoreCreditCustomer, GiftCardRecord } from '../types';
 import { cloudDb, formatCurrency, isConnorVendor, isValidFourDigitItemNumber } from '../db/cloudDatabase';
 import { useCheckoutSound } from '../utils/sound';
-import { getVendorBoxPresentation } from '../utils/vendorColors';
+import { getVendorBoxPresentation, getVendorSwatchStyle } from '../utils/vendorColors';
 import { getDeviceOperator } from '../utils/deviceOperator';
 import { CustomerReceiptModal } from './CustomerReceiptModal';
 import {
@@ -32,6 +34,7 @@ import {
 } from '../utils/receiptGenerator';
 import { StoreCreditCheckoutPicker } from './StoreCreditCheckoutPicker';
 import { GiftCardCheckoutPicker } from './GiftCardCheckoutPicker';
+import { PosKeypad, PosCashTenderBar } from './PosKeypad';
 import {
   DiscountSelection,
   QUICK_DISCOUNT_PERCENTS,
@@ -130,6 +133,7 @@ export const NewSaleForm: React.FC<NewSaleFormProps> = ({
   // Inline Quick Add Vendor State
   const [isAddingInline, setIsAddingInline] = useState(false);
   const [inlineVendorName, setInlineVendorName] = useState('');
+  const [activeTicketDrawer, setActiveTicketDrawer] = useState<'none' | 'discount' | 'credit' | 'note'>('none');
 
   const itemInputRef = useRef<HTMLInputElement>(null);
   const amountInputRef = useRef<HTMLInputElement>(null);
@@ -731,14 +735,6 @@ export const NewSaleForm: React.FC<NewSaleFormProps> = ({
     }
   };
 
-  const handleQuickAddAmount = (addVal: number) => {
-    const current = parseFloat(amount) || 0;
-    setAmount((current + addVal).toFixed(2));
-    if (errors.amount) {
-      setErrors((prev) => ({ ...prev, amount: '' }));
-    }
-  };
-
   const handleCreateInlineVendor = (e: React.FormEvent) => {
     e.preventDefault();
     if (!inlineVendorName.trim()) return;
@@ -756,51 +752,73 @@ export const NewSaleForm: React.FC<NewSaleFormProps> = ({
   const hasUnsavedItemInput =
     basketItems.length > 0 && (Boolean(itemDescription.trim() && !isMiscellaneous) || currentFieldAmount > 0);
 
+  const nonTillCreditApplied =
+    Math.round(
+      ((storeCreditSelection?.amountToUse || 0) + (giftCardSelection?.amountToUse || 0)) * 100
+    ) / 100;
+
+  const toggleTicketDrawer = (drawer: 'discount' | 'credit' | 'note') => {
+    setActiveTicketDrawer((prev) => (prev === drawer ? 'none' : drawer));
+  };
+
+  const quickCategoryButtons: Array<{
+    id: 'misc' | 'packs' | 'accessories' | 'comics' | 'custom';
+    label: string;
+    disabled?: boolean;
+  }> = [
+    { id: 'misc', label: 'MISC', disabled: isConnorSelected },
+    { id: 'packs', label: 'PACKS', disabled: isConnorSelected },
+    { id: 'accessories', label: 'ACCESSORIES' },
+    { id: 'comics', label: 'COMICS' },
+    { id: 'custom', label: isConnorSelected ? '4-DIGIT CODE' : 'CUSTOM' },
+  ];
+
   return (
     <div
-      className="bg-white rounded-2xl border border-zinc-200/90 shadow-xs relative transition-all duration-200"
+      className="bg-white rounded-2xl border border-zinc-300 shadow-sm overflow-hidden relative"
       id="card-new-sale-form"
     >
-      {/* Decorative top accent strip */}
-      <div className="h-1 bg-gradient-to-r from-emerald-500 via-blue-500 to-emerald-400 rounded-t-2xl" />
-
-      {/* Header bar */}
-      <div className="px-4 sm:px-5 py-3.5 border-b border-zinc-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-zinc-50/70">
+      {/* Slim Dark POS Terminal Bezel Header */}
+      <div className="bg-zinc-950 text-white px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-2 border-b border-zinc-800">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center font-bold text-xs shadow-2xs shrink-0">
-            +£
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-sm font-bold text-zinc-900 tracking-tight flex items-center gap-2 flex-wrap">
-              <span>Record New Sale</span>
-              <span className="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 whitespace-nowrap">
-                Multi-Item Basket • Split Pay
-              </span>
-            </h2>
-            <p className="text-[11px] text-zinc-500">
-              Till gross transactions • For customer cards traded in (cash payout / credit), use the independent{' '}
-              <button
-                type="button"
-                onClick={onNavigateToTrades}
-                className="text-amber-700 hover:text-amber-900 font-bold underline cursor-pointer"
-              >
-                Trade In page
-              </button>
-            </p>
-          </div>
+          <span className="text-xs sm:text-sm font-black tracking-tight uppercase text-white whitespace-nowrap">
+            POS Register
+          </span>
+          <span className="text-zinc-600 hidden sm:inline">·</span>
+          <span className="text-[11px] font-semibold text-zinc-400 truncate hidden sm:inline">
+            {vendorName ? (
+              <>
+                Active vendor: <strong className="text-emerald-400 uppercase">{vendorName}</strong>
+              </>
+            ) : (
+              'Tap vendor, enter price, charge'
+            )}
+          </span>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+        <div className="flex items-center gap-1.5 shrink-0">
           {lastReceipt && (
             <button
               type="button"
               id="btn-form-open-last-receipt"
               onClick={() => setIsReceiptModalOpen(true)}
-              className="text-xs font-extrabold text-emerald-900 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+              className="h-8 px-2.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 text-[11px] font-black flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               title="Send WhatsApp or SMS receipt for the last sale"
             >
-              <Receipt className="w-3.5 h-3.5 text-emerald-700" />
+              <Receipt className="w-3.5 h-3.5 shrink-0" />
               <span>{showSuccessBadge ? 'Send Receipt' : 'Last Receipt'}</span>
+            </button>
+          )}
+
+          {onNavigateToTrades && (
+            <button
+              type="button"
+              id="btn-jump-to-trades"
+              onClick={onNavigateToTrades}
+              className="h-8 px-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-amber-300 text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Trade In</span>
             </button>
           )}
 
@@ -809,216 +827,225 @@ export const NewSaleForm: React.FC<NewSaleFormProps> = ({
               type="button"
               id="btn-open-manage-vendors-top"
               onClick={handleOpenManageVendors}
-              className="text-xs font-semibold text-zinc-700 bg-white hover:bg-zinc-100 border border-zinc-200 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+              className="h-8 px-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               title="Manage vendor names and assigned colors"
             >
-              <Users className="w-3.5 h-3.5 text-zinc-500" />
-              <span>Vendors</span>
+              <Users className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden md:inline">Vendors</span>
             </button>
           )}
 
-          {showSuccessBadge && (
-            <div className="animate-fade-in flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-semibold shadow-2xs">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span className="truncate max-w-[220px]">Logged: {lastRecordedInfo}</span>
-            </div>
-          )}
+          <button
+            type="button"
+            id="btn-form-sound-toggle"
+            onClick={toggleSound}
+            className={`h-8 px-2.5 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+              soundEnabled
+                ? 'bg-zinc-900 border-emerald-500/50 text-emerald-300 hover:bg-zinc-800'
+                : 'bg-zinc-900 border-zinc-700 text-zinc-400 hover:text-zinc-200'
+            }`}
+            title={soundEnabled ? 'Checkout sound is ON (click to mute)' : 'Checkout sound is OFF (click to turn on)'}
+            aria-label="Toggle checkout chime sound"
+          >
+            {soundEnabled ? (
+              <Volume2 className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span className="hidden sm:inline">{soundEnabled ? 'ON' : 'OFF'}</span>
+          </button>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-3.5 sm:p-5 space-y-4">
-        {/* Quick Category Dropdown */}
-        <div className="pb-2.5 border-b border-zinc-100">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <label
-              htmlFor="select-quick-category"
-              className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5 shrink-0"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-              <span>Quick Categories</span>
-            </label>
-
-            <div className="relative w-full sm:w-80">
-              <select
-                id="select-quick-category"
-                value={selectedQuickCategoryValue}
-                onChange={(e) =>
-                  handleSelectQuickCategory(
-                    e.target.value as 'misc' | 'comics' | 'accessories' | 'packs' | 'custom'
-                  )
-                }
-                className="w-full appearance-none min-h-[38px] pl-3 pr-9 py-1.5 text-xs font-bold rounded-xl border border-zinc-300 bg-zinc-50 hover:bg-white hover:border-zinc-400 focus:bg-white focus:border-zinc-900 focus:outline-hidden text-zinc-900 cursor-pointer transition-all"
-              >
-                <option value="misc" disabled={isConnorSelected}>
-                  {isConnorSelected ? 'Miscellaneous (Disabled for Connor)' : 'Miscellaneous (Any vendor)'}
-                </option>
-                <option value="comics">Comics (Auto: Kieron)</option>
-                <option value="accessories">Accessories (Auto: Newtons)</option>
-                <option value="packs" disabled={isConnorSelected}>
-                  {isConnorSelected ? 'Packs (Disabled for Connor)' : 'Packs (Any vendor)'}
-                </option>
-                <option value="custom">
-                  {isConnorSelected ? '4-Digit Item Number (Connor)' : 'Custom Item Description...'}
-                </option>
-              </select>
-              <ChevronDown className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-            </div>
+      {/* Instant Checkout Success Strip */}
+      {showSuccessBadge && (
+        <div
+          id="banner-sale-recorded-success"
+          className="bg-emerald-950 text-white px-4 py-2.5 border-b border-emerald-500/40 flex flex-wrap items-center justify-between gap-2 animate-fade-in"
+        >
+          <div className="flex items-center gap-2 min-w-0 text-xs font-bold text-emerald-200">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="truncate">Logged: {lastRecordedInfo}</span>
           </div>
+          {lastReceipt && (
+            <button
+              type="button"
+              id="btn-new-sale-send-receipt"
+              onClick={() => setIsReceiptModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-black transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Receipt className="w-3.5 h-3.5 shrink-0" />
+              <span>Send Receipt (WhatsApp / Text)</span>
+            </button>
+          )}
         </div>
+      )}
 
-        {/* ROW 1: Vendor Selection & Item Description */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-          {/* Vendor Selector */}
-          <div className="md:col-span-5 space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label htmlFor="select-vendor-name" className="block text-xs font-bold text-zinc-800">
-                Vendor / Seller <span className="text-rose-500">*</span>
+      {/* Two-Pane POS Register Body */}
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12">
+        {/* LEFT PANE: Vendor Tile Bank, Item Category Bar & Tactile Price Keypad */}
+        <div className="lg:col-span-7 p-3.5 sm:p-5 bg-zinc-50/75 lg:border-r border-zinc-200 space-y-4">
+          {/* 1. Vendor Tile Grid (Full-color ALL CAPS boxes, top-seller order, Newtons Singles locked 1st) */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="select-vendor-name" className="text-[11px] font-black uppercase tracking-wider text-zinc-700">
+                1. Vendor <span className="text-rose-600">*</span>
               </label>
-
               {!isAddingInline ? (
                 <button
                   type="button"
+                  id="btn-inline-add-vendor"
                   onClick={() => setIsAddingInline(true)}
-                  className="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 flex items-center gap-1 cursor-pointer"
+                  className="text-[11px] font-extrabold text-zinc-700 hover:text-zinc-950 inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <Plus className="w-3 h-3" />
+                  <Plus className="w-3.5 h-3.5" />
                   <span>New Vendor</span>
                 </button>
               ) : (
                 <button
                   type="button"
-                  onClick={() => setIsAddingInline(false)}
-                  className="text-[11px] font-semibold text-zinc-400 hover:text-zinc-600 flex items-center gap-1 cursor-pointer"
+                  onClick={() => {
+                    setIsAddingInline(false);
+                    setInlineVendorName('');
+                  }}
+                  className="text-[11px] font-bold text-zinc-500 hover:text-zinc-900 inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3.5 h-3.5" />
                   <span>Cancel</span>
                 </button>
               )}
             </div>
 
-            {isAddingInline ? (
-              <div className="flex items-center gap-1.5 animate-fade-in">
+            {isAddingInline && (
+              <div className="p-2.5 rounded-xl bg-white border border-zinc-300 flex items-center gap-2 animate-fade-in">
                 <input
                   type="text"
                   id="input-inline-vendor-name"
                   value={inlineVendorName}
                   onChange={(e) => setInlineVendorName(e.target.value)}
-                  placeholder="Enter vendor name..."
-                  autoFocus
-                  className="flex-1 px-3 py-2 text-xs rounded-xl border border-emerald-400 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 bg-emerald-50/40 text-zinc-900 font-semibold"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
                       handleCreateInlineVendor(e);
                     }
                   }}
+                  placeholder="Enter vendor name..."
+                  className="flex-1 min-w-0 px-3 py-2 text-xs font-bold rounded-lg border border-zinc-300 focus:outline-hidden focus:border-zinc-900"
+                  autoFocus
                 />
                 <button
                   type="button"
                   id="btn-save-inline-vendor"
                   onClick={handleCreateInlineVendor}
-                  className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                  disabled={!inlineVendorName.trim()}
+                  className="px-3 min-h-[36px] rounded-lg bg-zinc-950 hover:bg-zinc-800 disabled:opacity-40 text-white text-xs font-black cursor-pointer"
                 >
                   Add
                 </button>
               </div>
-            ) : (
-              <div
-                id="select-vendor-name"
-                role="radiogroup"
-                aria-label="Select vendor"
-                className={`grid grid-cols-2 sm:grid-cols-3 gap-1.5 w-full rounded-xl transition-all ${
-                  errors.vendor ? 'p-1.5 bg-rose-50/60 ring-1 ring-rose-400' : ''
-                }`}
-              >
-                {knownVendors.length === 0 ? (
-                  <div className="col-span-full py-3 px-3 rounded-xl border border-dashed border-zinc-300 text-center text-xs text-zinc-500">
-                    No vendors yet — click &ldquo;New Vendor&rdquo; to add one.
-                  </div>
-                ) : (
-                  knownVendors.map((vendor) => {
-                    const isSelected = vendorName.toLowerCase() === vendor.toLowerCase();
-                    const color = cloudDb.getVendorColor(vendor);
-                    const box = getVendorBoxPresentation(color, isSelected, 'light');
-                    return (
-                      <button
-                        key={vendor}
-                        type="button"
-                        role="radio"
-                        aria-checked={isSelected}
-                        id={`btn-form-vendor-quick-${vendor.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
-                        onClick={() => handleSelectVendor(vendor, true)}
-                        style={box.style}
-                        title={vendor}
-                        className={`relative min-w-0 min-h-[42px] px-2.5 py-2 rounded-xl border-2 text-xs font-extrabold uppercase tracking-wide flex items-center justify-center gap-1.5 text-center leading-tight transition-all cursor-pointer ${box.className}`}
-                      >
-                        {isSelected && (
-                          <span
-                            className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${box.checkBgClass}`}
-                          >
-                            <Check className="w-2.5 h-2.5 stroke-[3.5]" />
-                          </span>
-                        )}
-                        <span className="line-clamp-2 break-words uppercase">{vendor}</span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
             )}
 
-            {errors.vendor && <p className="text-[11px] font-semibold text-rose-600">{errors.vendor}</p>}
+            <div
+              id="select-vendor-name"
+              role="radiogroup"
+              aria-label="Select vendor"
+              className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 w-full rounded-xl transition-all ${
+                errors.vendor ? 'p-1.5 bg-rose-50/70 ring-1 ring-rose-400' : ''
+              }`}
+            >
+              {knownVendors.length === 0 ? (
+                <div className="col-span-full p-4 rounded-xl border border-dashed border-zinc-300 text-center text-xs text-zinc-500">
+                  No vendors yet — click New Vendor above.
+                </div>
+              ) : (
+                knownVendors.map((vendor) => {
+                  const isSelected = vendorName.toLowerCase() === vendor.toLowerCase();
+                  const color = cloudDb.getVendorColor(vendor);
+                  const box = getVendorBoxPresentation(color, isSelected, 'light');
+                  return (
+                    <button
+                      key={vendor}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      id={`btn-form-vendor-quick-${vendor.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
+                      onClick={() => handleSelectVendor(vendor, true)}
+                      style={box.style}
+                      title={vendor}
+                      className={`relative min-w-0 min-h-[48px] px-2 py-2 rounded-xl border-2 text-xs font-black uppercase tracking-wide flex items-center justify-center gap-1.5 text-center leading-tight transition-all active:scale-[0.98] cursor-pointer ${box.className}`}
+                    >
+                      {isSelected && (
+                        <span
+                          className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${box.checkBgClass}`}
+                        >
+                          <Check className="w-2.5 h-2.5 stroke-[3.5]" />
+                        </span>
+                      )}
+                      <span className="line-clamp-2 break-words uppercase">{vendor}</span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+            {errors.vendor && <p className="text-xs font-bold text-rose-600">{errors.vendor}</p>}
           </div>
 
-          {/* Item Sold Description */}
-          <div className="md:col-span-7 space-y-1.5">
+          {/* 2. Quick Category Segmented Bar + Item Input */}
+          <div className="space-y-2 pt-2 border-t border-zinc-200/80">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <label htmlFor="input-item-sold" className="flex items-center gap-1.5 text-xs font-bold text-zinc-800">
-                <span>{isConnorSelected ? '4-Digit Item Number' : 'Item Sold'}</span>
-                <span className="text-rose-500">*</span>
-                {isConnorSelected && (
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300">
-                    Connor: 4 digits required
-                  </span>
-                )}
-              </label>
-
               <label
-                htmlFor="check-misc-sale"
-                title={
-                  isConnorSelected
-                    ? 'Miscellaneous cannot be used when Connor is selected — enter a 4-digit number'
-                    : 'Tick to record as Miscellaneous'
-                }
-                className={`flex items-center gap-1.5 text-[11px] font-bold select-none px-2 py-0.5 rounded-md border ${
-                  isConnorSelected
-                    ? 'bg-zinc-100 text-zinc-400 border-zinc-200 cursor-not-allowed line-through opacity-70'
-                    : 'text-zinc-700 hover:text-zinc-950 cursor-pointer bg-zinc-100 border-zinc-200'
-                }`}
+                htmlFor="input-item-sold"
+                className="text-[11px] font-black uppercase tracking-wider text-zinc-700"
               >
-                <input
-                  type="checkbox"
-                  id="check-misc-sale"
-                  checked={isConnorSelected ? false : isMiscellaneous}
-                  disabled={isConnorSelected}
-                  onChange={(e) => handleToggleMisc(e.target.checked)}
-                  className="rounded-xs text-zinc-900 focus:ring-zinc-900 cursor-pointer disabled:cursor-not-allowed w-3.5 h-3.5"
-                />
-                <span>Miscellaneous</span>
+                2. {isConnorSelected ? '4-Digit Item Number (Connor)' : 'Item / Category'}{' '}
+                <span className="text-rose-600">*</span>
               </label>
+              {isConnorSelected && (
+                <span
+                  className={`text-[11px] font-black tabular-nums ${
+                    isConnorCodeValid ? 'text-emerald-700' : 'text-rose-600'
+                  }`}
+                >
+                  Connor rule: {itemDescription.trim().length}/4 digits
+                </span>
+              )}
             </div>
 
+            {/* Tactile POS Category Buttons */}
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+              {quickCategoryButtons.map((cat) => {
+                const isActive = selectedQuickCategoryValue === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    id={`btn-quick-category-${cat.id}`}
+                    disabled={cat.disabled}
+                    onClick={() => handleSelectQuickCategory(cat.id)}
+                    className={`min-h-[38px] px-2 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wide border transition-all cursor-pointer whitespace-nowrap truncate ${
+                      isActive
+                        ? 'bg-zinc-950 text-white border-zinc-950 shadow-xs'
+                        : 'bg-white text-zinc-700 border-zinc-300 hover:border-zinc-500 hover:text-zinc-950'
+                    } disabled:opacity-40 disabled:cursor-not-allowed`}
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Item / Connor 4-Digit Field */}
             <div className="relative">
-              <Tag className="w-4 h-4 absolute left-3 top-2.5 text-zinc-400 pointer-events-none" />
+              <Tag className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" />
               <input
                 ref={itemInputRef}
+                id="input-item-sold"
                 type="text"
                 inputMode={isConnorSelected ? 'numeric' : undefined}
                 maxLength={isConnorSelected ? 4 : undefined}
                 pattern={isConnorSelected ? '[0-9]{4}' : undefined}
-                id="input-item-sold"
-                value={itemDescription}
                 disabled={!isConnorSelected && isMiscellaneous}
+                value={itemDescription}
                 onChange={(e) => {
                   const nextVal = isConnorSelected
                     ? e.target.value.replace(/\D/g, '').slice(0, 4)
@@ -1028,82 +1055,76 @@ export const NewSaleForm: React.FC<NewSaleFormProps> = ({
                 }}
                 placeholder={
                   isConnorSelected
-                    ? 'Enter 4-digit number (e.g. 1234)'
+                    ? 'Enter 4-digit code (e.g. 1234)'
                     : isMiscellaneous
                     ? 'Miscellaneous'
                     : 'e.g. 151 Booster Pack, PSA 10 Pikachu, Binder...'
                 }
-                className={`w-full pl-9 ${isConnorSelected ? 'pr-16 font-mono font-black tracking-widest' : 'pr-3'} py-2 text-xs rounded-xl border transition-all ${
+                className={`w-full pl-9 ${isConnorSelected ? 'pr-20 font-mono font-black tracking-widest' : 'pr-16'} py-2.5 text-sm font-bold rounded-xl border transition-all ${
                   !isConnorSelected && isMiscellaneous
-                    ? 'bg-zinc-100 text-zinc-600 font-bold border-zinc-200 cursor-not-allowed'
-                    : errors.item
-                    ? 'border-rose-400 bg-rose-50/30 text-rose-900 focus:ring-rose-500/20'
+                    ? 'bg-zinc-100 text-zinc-500 border-zinc-200 cursor-not-allowed'
                     : isConnorSelected && isConnorCodeValid
-                    ? 'border-emerald-400 bg-emerald-50/30 text-zinc-950 focus:ring-emerald-500/20 focus:border-emerald-600'
-                    : 'border-zinc-300 bg-white text-zinc-900 hover:border-zinc-400 focus:ring-zinc-900/10 focus:border-zinc-900'
+                    ? 'bg-white border-emerald-500 text-zinc-950 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/30'
+                    : errors.item
+                    ? 'bg-white border-rose-400 text-zinc-950 focus:outline-hidden focus:ring-2 focus:ring-rose-500/20'
+                    : 'bg-white border-zinc-300 text-zinc-950 focus:outline-hidden focus:border-zinc-900'
                 }`}
               />
+              {!isConnorSelected && (
+                <button
+                  type="button"
+                  onClick={() => handleToggleMisc(!isMiscellaneous)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg text-[10px] font-black uppercase bg-zinc-100 hover:bg-zinc-200 text-zinc-700 border border-zinc-300 cursor-pointer"
+                >
+                  {isMiscellaneous ? 'Edit' : 'Misc'}
+                </button>
+              )}
               {isConnorSelected && (
                 <span
-                  className={`absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-extrabold px-1.5 py-0.5 rounded tabular-nums ${
+                  className={`absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-black px-2 py-0.5 rounded-md tabular-nums ${
                     isConnorCodeValid
-                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                      : 'bg-amber-100 text-amber-800 border border-amber-300'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-amber-100 text-amber-800'
                   }`}
                 >
                   {itemDescription.trim().length}/4{isConnorCodeValid ? ' ✓' : ''}
                 </span>
               )}
             </div>
-
-            {errors.item && <p className="text-[11px] font-semibold text-rose-600">{errors.item}</p>}
+            {errors.item && <p className="text-xs font-bold text-rose-600">{errors.item}</p>}
           </div>
-        </div>
 
-        {/* ROW 2: Price (£) + Add to Basket + Payment Method */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-1">
-          {/* Amount / Price + Add to Basket */}
-          <div className="md:col-span-5 space-y-2">
-            <div className="flex items-center justify-between">
-              <label htmlFor="input-sale-amount" className="block text-xs font-bold text-zinc-800">
-                Sale Price (£ GBP) <span className="text-rose-500">*</span>
-              </label>
+          {/* 3. POS LCD Price Screen + Built-in Tactile Keypad */}
+          <div className="space-y-2.5 pt-2 border-t border-zinc-200/80">
+            <label
+              htmlFor="input-sale-amount"
+              className="block text-[11px] font-black uppercase tracking-wider text-zinc-700"
+            >
+              3. Price Keypad (£) <span className="text-rose-600">*</span>
+            </label>
 
-              <div className="flex items-center gap-1">
-                {[1, 5, 10].map((inc) => (
-                  <button
-                    key={inc}
-                    type="button"
-                    onClick={() => handleQuickAddAmount(inc)}
-                    className="text-[10px] font-bold px-1.5 py-0.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-md border border-zinc-200 transition-colors cursor-pointer"
-                  >
-                    +{inc}
-                  </button>
-                ))}
-              </div>
-            </div>
-
+            {/* Dark LCD Price Display + Add to Ticket Button */}
             <div className="flex items-stretch gap-2">
               <div className="relative flex-1 min-w-0">
-                <span className="absolute left-3.5 top-2.5 text-sm font-black text-zinc-500 pointer-events-none">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-2xl font-black text-emerald-400 font-mono pointer-events-none">
                   £
                 </span>
                 <input
                   ref={amountInputRef}
+                  id="input-sale-amount"
                   type="number"
                   step="0.01"
                   min="0.01"
-                  id="input-sale-amount"
                   value={amount}
                   onChange={(e) => {
                     setAmount(e.target.value);
                     if (errors.amount) setErrors((prev) => ({ ...prev, amount: '' }));
                   }}
                   placeholder="0.00"
-                  className={`w-full min-h-[42px] pl-8 pr-3 py-2 text-sm font-black tracking-tight rounded-xl border tabular-nums transition-all ${
+                  className={`w-full pl-9 pr-3.5 py-3 text-right text-2xl sm:text-3xl font-black font-mono tabular-nums tracking-tight rounded-xl border-2 bg-zinc-950 text-emerald-400 placeholder-zinc-600 focus:outline-hidden ${
                     errors.amount
-                      ? 'border-rose-400 bg-rose-50/30 text-rose-900 focus:ring-rose-500/20'
-                      : 'border-zinc-300 bg-white text-zinc-950 hover:border-zinc-400 focus:ring-zinc-900/10 focus:border-zinc-900'
+                      ? 'border-rose-500'
+                      : 'border-zinc-800 focus:border-emerald-500'
                   }`}
                 />
               </div>
@@ -1112,477 +1133,562 @@ export const NewSaleForm: React.FC<NewSaleFormProps> = ({
                 type="button"
                 id="btn-add-to-basket"
                 onClick={handleAddCurrentToBasket}
-                className="min-h-[42px] px-3 py-2 rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-extrabold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-                title="Add this item to multi-item basket (mix items across vendors in one checkout)"
+                className="min-h-[54px] px-3.5 sm:px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
+                title="Add item to multi-item customer ticket"
               >
-                <ShoppingCart className="w-3.5 h-3.5 text-indigo-700 shrink-0" />
-                <span>+ Basket</span>
+                <ShoppingCart className="w-4 h-4 shrink-0" />
+                <span>+ Add Item</span>
               </button>
             </div>
+            {errors.amount && <p className="text-xs font-bold text-rose-600">{errors.amount}</p>}
 
-            {errors.amount && <p className="text-[11px] font-semibold text-rose-600">{errors.amount}</p>}
-          </div>
-
-          {/* Payment Method Selector (Cash, Card, Trade Out, Split) */}
-          <div className="md:col-span-7 space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="block text-xs font-bold text-zinc-800">
-                Payment / Settlement Method <span className="text-rose-500">*</span>
-              </label>
-              <span className="text-[10px] text-zinc-400 font-medium hidden sm:inline">
-                Use Split to mix Cash + Card + Trade
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button
-                type="button"
-                id="btn-payment-cash"
-                onClick={() => setPaymentMode('cash')}
-                className={`min-h-[44px] py-2 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                  paymentMode === 'cash'
-                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm ring-2 ring-emerald-600/25 font-black'
-                    : 'bg-zinc-50 hover:bg-zinc-100 text-zinc-700 border-zinc-300'
-                }`}
-              >
-                <Banknote className="w-4 h-4 shrink-0" />
-                <span>Cash</span>
-              </button>
-
-              <button
-                type="button"
-                id="btn-payment-card"
-                onClick={() => setPaymentMode('card')}
-                className={`min-h-[44px] py-2 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                  paymentMode === 'card'
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm ring-2 ring-blue-600/25 font-black'
-                    : 'bg-zinc-50 hover:bg-zinc-100 text-zinc-700 border-zinc-300'
-                }`}
-              >
-                <CreditCard className="w-4 h-4 shrink-0" />
-                <span>Card</span>
-              </button>
-
-              <button
-                type="button"
-                id="btn-payment-traded-out"
-                onClick={() => setPaymentMode('traded_out')}
-                className={`min-h-[44px] py-2 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                  paymentMode === 'traded_out'
-                    ? 'bg-amber-600 text-white border-amber-600 shadow-sm ring-2 ring-amber-600/25 font-black'
-                    : 'bg-amber-50/60 hover:bg-amber-100 text-amber-900 border-amber-300'
-                }`}
-                title="Item traded out from vendor's inventory/till"
-              >
-                <ArrowLeftRight className={`w-4 h-4 shrink-0 ${paymentMode === 'traded_out' ? 'text-amber-200' : 'text-amber-700'}`} />
-                <span>Trade Out</span>
-              </button>
-
-              <button
-                type="button"
-                id="btn-payment-split"
-                onClick={() => setPaymentMode('split')}
-                className={`min-h-[44px] py-2 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                  paymentMode === 'split'
-                    ? 'bg-cyan-700 text-white border-cyan-700 shadow-sm ring-2 ring-cyan-600/25 font-black'
-                    : 'bg-cyan-50/70 hover:bg-cyan-100 text-cyan-900 border-cyan-300'
-                }`}
-                title="Split payment across Cash, Card, or Trade Out"
-              >
-                <Split className={`w-4 h-4 shrink-0 ${paymentMode === 'split' ? 'text-cyan-200' : 'text-cyan-700'}`} />
-                <span>Split</span>
-              </button>
-            </div>
-
-            {paymentMode === 'traded_out' && (
-              <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1 flex items-center gap-1.5 animate-fade-in">
-                <span className="font-bold">Notice:</span>
-                <span>This item is recorded as trade out from stock. (Cards traded in to store are logged separately on Trade In page).</span>
-              </div>
-            )}
+            {/* Tactile POS Numeric Keypad */}
+            <PosKeypad
+              value={amount}
+              onChange={(nextVal) => {
+                setAmount(nextVal);
+                if (errors.amount) setErrors((prev) => ({ ...prev, amount: '' }));
+              }}
+              theme="light"
+            />
           </div>
         </div>
 
-        {/* Multi-Item Basket Panel (Visible whenever items are in the basket) */}
-        {basketItems.length > 0 && (
-          <div
-            id="panel-sale-basket"
-            className="rounded-2xl bg-indigo-50/70 border border-indigo-200 p-3.5 sm:p-4 space-y-3 animate-fade-in"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                  <ShoppingCart className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-black text-indigo-950 uppercase tracking-wider">
-                    Multi-Item Basket ({basketItems.length} {basketItems.length === 1 ? 'item' : 'items'})
-                  </h3>
-                  <p className="text-[11px] text-indigo-700 font-medium">
-                    One combined chime &amp; flash banner on checkout (Fanfare if total &gt; £100)
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-black text-indigo-950 tabular-nums bg-white px-2.5 py-1 rounded-lg border border-indigo-200">
-                  Total: {formatCurrency(pricing.finalTotal)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBasketItems([]);
-                    setActiveDiscount(null);
-                  }}
-                  className="text-[11px] font-bold text-rose-600 hover:text-rose-800 px-2 py-1 rounded-lg hover:bg-rose-50 cursor-pointer"
-                >
-                  Clear
-                </button>
-              </div>
-            </div>
-
-            <div className="divide-y divide-indigo-200/70 bg-white rounded-xl border border-indigo-200/80 overflow-hidden">
-              {basketItems.map((item, idx) => (
-                <div
-                  key={item.id}
-                  className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-[10px] font-bold text-zinc-400 w-4 shrink-0">
-                      #{idx + 1}
-                    </span>
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: cloudDb.getVendorColor(item.salesmanName) }}
-                    />
-                    <span className="font-bold text-zinc-900 shrink-0">{item.salesmanName}</span>
-                    <span className="text-zinc-400">•</span>
-                    <span className="font-medium text-zinc-700 truncate">{item.itemDescription}</span>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-black text-zinc-950 tabular-nums">
-                      {formatCurrency(item.amount)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveBasketItem(item.id)}
-                      className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                      aria-label={`Remove ${item.itemDescription}`}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {hasUnsavedItemInput && (
-              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
-                <span>
-                  You also have details typed above—tap <strong>+ Basket</strong> to include them before checkout.
-                </span>
-                <button
-                  type="button"
-                  onClick={handleAddCurrentToBasket}
-                  className="font-extrabold text-amber-950 underline shrink-0 cursor-pointer"
-                >
-                  + Add Now
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Split Payment Panel (Visible whenever Split is selected) */}
-        {paymentMode === 'split' && (
-          <div
-            id="panel-split-payment"
-            className="rounded-2xl bg-cyan-50/70 border border-cyan-200 p-3.5 sm:p-4 space-y-3 animate-fade-in"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Split className="w-4 h-4 text-cyan-700 shrink-0" />
-                <span className="text-xs font-black text-cyan-950 uppercase tracking-wider">
-                  Split Payment Allocation
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 text-xs">
-                <span className="font-semibold text-zinc-600">
-                  Target: <strong className="text-zinc-950 tabular-nums">{formatCurrency(checkoutTargetTotal)}</strong>
-                </span>
-                {checkoutTargetTotal > 0 && (
-                  <span
-                    className={`px-2 py-0.5 rounded-md font-extrabold text-[11px] tabular-nums border ${
-                      isSplitBalanced
-                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                        : splitRemaining > 0
-                        ? 'bg-amber-100 text-amber-900 border-amber-300'
-                        : 'bg-rose-100 text-rose-800 border-rose-300'
-                    }`}
-                  >
-                    {isSplitBalanced
-                      ? 'Balanced ✓'
-                      : splitRemaining > 0
-                      ? `Remaining: ${formatCurrency(splitRemaining)}`
-                      : `Over by: ${formatCurrency(Math.abs(splitRemaining))}`}
+        {/* RIGHT PANE: Dark Hardware POS Order Ticket & Payment Tender Pad */}
+        <div className="lg:col-span-5 bg-zinc-950 text-white p-3.5 sm:p-5 flex flex-col justify-between gap-4">
+          <div className="space-y-3.5">
+            {/* Ticket Total LCD Readout */}
+            <div className="rounded-xl bg-zinc-900 border border-zinc-800 p-3.5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                <span className="flex items-center gap-1.5">
+                  <Receipt className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>
+                    Current Ticket
+                    {basketItems.length > 0
+                      ? ` · ${basketItems.length} ${basketItems.length === 1 ? 'item' : 'items'}`
+                      : ''}
                   </span>
+                </span>
+                {basketItems.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBasketItems([]);
+                      setActiveDiscount(null);
+                    }}
+                    className="text-rose-400 hover:text-rose-300 font-black cursor-pointer"
+                  >
+                    Clear Ticket
+                  </button>
                 )}
               </div>
+
+              <div className="flex items-baseline justify-between gap-2 pt-0.5">
+                <span className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
+                  Total Due
+                </span>
+                <div className="flex items-baseline gap-2 min-w-0">
+                  {pricing.discountAmount > 0 && (
+                    <span className="text-sm font-bold text-zinc-500 line-through tabular-nums">
+                      {formatCurrency(pricing.rawSubtotal)}
+                    </span>
+                  )}
+                  <span className="text-3xl sm:text-4xl font-black font-mono tabular-nums text-emerald-400 tracking-tight">
+                    {formatCurrency(checkoutTargetTotal)}
+                  </span>
+                </div>
+              </div>
+
+              {(pricing.discountAmount > 0 || nonTillCreditApplied > 0) && (
+                <div className="pt-1.5 border-t border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
+                  {pricing.discountAmount > 0 && (
+                    <span className="text-amber-300 tabular-nums">
+                      {pricing.discountLabel}: -{formatCurrency(pricing.discountAmount)}
+                    </span>
+                  )}
+                  {nonTillCreditApplied > 0 && (
+                    <span className="text-cyan-300 tabular-nums">
+                      Credit / Gift Applied: -{formatCurrency(nonTillCreditApplied)}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {(
-                [
-                  { key: 'cash', label: 'Cash (£)', color: 'emerald' },
-                  { key: 'card', label: 'Card (£)', color: 'blue' },
-                  {
-                    key: 'traded_out',
-                    label: giftCardSelection || storeCreditSelection ? 'Credit / Gift / Trade (£)' : 'Trade Out (£)',
-                    color: 'amber',
-                  },
-                ] as const
-              ).map(({ key, label }) => (
-                <div
-                  key={key}
-                  className="bg-white rounded-xl border border-cyan-200/80 p-2.5 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <label className="text-[11px] font-bold text-zinc-700">
-                      {label}
-                    </label>
-                    {checkoutTargetTotal > 0 && (
+            {/* Live Ticket Tape (Basket Items OR Single-Item Live Preview) */}
+            <div
+              id="panel-sale-basket"
+              className="rounded-xl bg-zinc-900/70 border border-zinc-800 overflow-hidden"
+            >
+              {basketItems.length > 0 ? (
+                <div className="max-h-44 overflow-y-auto divide-y divide-zinc-800/80">
+                  {basketItems.map((item, idx) => (
+                    <div
+                      key={item.id}
+                      className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[10px] font-mono font-bold text-zinc-500">
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={getVendorSwatchStyle(cloudDb.getVendorColor(item.salesmanName))}
+                        />
+                        <div className="min-w-0">
+                          <div className="font-black text-white uppercase truncate text-[11px]">
+                            {item.salesmanName}
+                          </div>
+                          <div className="text-zinc-400 truncate text-[11px]">
+                            {item.itemDescription}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-black font-mono text-emerald-300 tabular-nums">
+                          {formatCurrency(item.amount)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveBasketItem(item.id)}
+                          className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-zinc-800 cursor-pointer"
+                          aria-label={`Remove ${item.itemDescription}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {hasUnsavedItemInput && (
+                    <div className="px-3 py-2 bg-amber-950/60 text-[11px] font-semibold text-amber-200 flex items-center justify-between gap-2">
+                      <span>Unsaved item on pad</span>
                       <button
                         type="button"
-                        onClick={() => handleFillRemainder(key)}
-                        className="text-[10px] font-extrabold text-cyan-700 hover:text-cyan-950 bg-cyan-50 hover:bg-cyan-100 px-1.5 py-0.5 rounded border border-cyan-200 cursor-pointer"
-                        title={`Put remaining balance into ${label}`}
+                        onClick={handleAddCurrentToBasket}
+                        className="font-black text-amber-300 underline cursor-pointer shrink-0"
                       >
-                        Rem
+                        + Add Now
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="px-3.5 py-3 flex items-center justify-between gap-3">
+                  {vendorName || currentFieldAmount > 0 ? (
+                    <>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {vendorName && (
+                          <span
+                            className="w-3 h-3 rounded-full shrink-0 border border-white/20"
+                            style={getVendorSwatchStyle(cloudDb.getVendorColor(vendorName))}
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-xs font-black uppercase text-white truncate">
+                            {vendorName || 'Select a vendor'}
+                          </div>
+                          <div className="text-[11px] text-zinc-400 truncate">
+                            {isMiscellaneous
+                              ? 'Miscellaneous'
+                              : itemDescription.trim() ||
+                                (isConnorSelected ? '4-digit code needed' : 'Item description')}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="text-sm font-black font-mono tabular-nums text-emerald-300 shrink-0">
+                        {formatCurrency(currentFieldAmount)}
+                      </span>
+                    </>
+                  ) : (
+                    <div className="w-full text-center py-2 text-xs font-medium text-zinc-500">
+                      Select a vendor &amp; punch price on the left pad
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Compact Ticket Adjustment Drawer Triggers (Discount, Credit/Gift, Note) */}
+            <div className="space-y-2">
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  id="btn-pos-drawer-discount"
+                  onClick={() => toggleTicketDrawer('discount')}
+                  className={`min-h-[38px] px-2 rounded-xl border text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                    activeTicketDrawer === 'discount' || activeDiscount
+                      ? 'bg-amber-400/20 border-amber-400/70 text-amber-200'
+                      : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:bg-zinc-800 hover:text-white'
+                  }`}
+                >
+                  <Percent className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{activeDiscount ? activeDiscount.label : 'Discount'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  id="btn-pos-drawer-credit"
+                  onClick={() => toggleTicketDrawer('credit')}
+                  className={`min-h-[38px] px-2 rounded-xl border text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                    activeTicketDrawer === 'credit' || nonTillCreditApplied > 0
+                      ? 'bg-cyan-400/20 border-cyan-400/70 text-cyan-200'
+                      : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:bg-zinc-800 hover:text-white'
+                  }`}
+                >
+                  <Wallet className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {nonTillCreditApplied > 0 ? `-£${nonTillCreditApplied.toFixed(0)}` : 'Credit/Gift'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  id="btn-pos-drawer-note"
+                  onClick={() => toggleTicketDrawer('note')}
+                  className={`min-h-[38px] px-2 rounded-xl border text-[11px] font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                    activeTicketDrawer === 'note' || notes.trim()
+                      ? 'bg-indigo-400/20 border-indigo-400/70 text-indigo-200'
+                      : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:bg-zinc-800 hover:text-white'
+                  }`}
+                >
+                  <StickyNote className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{notes.trim() ? 'Note Added' : 'Note'}</span>
+                </button>
+              </div>
+
+              {/* Drawer: Discounts & Bundle Deals */}
+              {activeTicketDrawer === 'discount' && (
+                <div className="p-3 rounded-xl bg-zinc-900 border border-amber-500/40 space-y-2.5 animate-fade-in">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Discount or Bundle Deal</span>
+                    </span>
+                    {activeDiscount && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveDiscount(null);
+                          setCustomDealMode('none');
+                          setCustomDealInput('');
+                        }}
+                        className="text-[11px] font-bold text-rose-400 hover:text-rose-300 cursor-pointer"
+                      >
+                        Clear
                       </button>
                     )}
                   </div>
+
                   <div className="relative">
-                    <span className="absolute left-2.5 top-1.5 text-xs font-bold text-zinc-400 pointer-events-none">£</span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={splitAmounts[key]}
-                      onChange={(e) => {
-                        setSplitAmounts((prev) => ({ ...prev, [key]: e.target.value }));
-                        if (errors.split) setErrors((prev) => ({ ...prev, split: '' }));
-                      }}
-                      placeholder="0.00"
-                      className="w-full pl-6 pr-2 py-1 text-xs font-black tabular-nums rounded-lg border border-zinc-300 focus:border-cyan-600 focus:outline-hidden text-zinc-950"
-                    />
+                    <select
+                      id="select-quick-discount"
+                      value={selectedDiscountDropdownValue}
+                      onChange={(e) => handleSelectQuickDiscount(e.target.value)}
+                      className="w-full appearance-none pl-3 pr-8 py-2 rounded-lg border border-zinc-700 bg-zinc-950 text-xs font-bold text-white focus:outline-hidden focus:border-amber-400 cursor-pointer"
+                    >
+                      <option value="none">No discount / Standard price</option>
+                      <optgroup label="Percentage Off">
+                        {QUICK_DISCOUNT_PERCENTS.map((pct) => (
+                          <option key={`pct-${pct}`} value={`pct-${pct}`} disabled={rawCheckoutSubtotal <= 0}>
+                            -{pct}% Off
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Flat £ Off">
+                        {QUICK_DISCOUNT_FLATS.map((amt) => (
+                          <option key={`flat-${amt}`} value={`flat-${amt}`} disabled={rawCheckoutSubtotal <= amt}>
+                            -£{amt} Off
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Bundle Deals">
+                        {QUICK_BUNDLE_PRESETS.map((bundle) => (
+                          <option key={`bundle-${bundle.price}`} value={`bundle-${bundle.price}`}>
+                            Bundle: {bundle.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Custom Deal">
+                        <option value="custom-flat">Custom -£ Off...</option>
+                        <option value="custom-bundle">Custom Bundle Price £...</option>
+                      </optgroup>
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
+
+                  {customDealMode !== 'none' && (
+                    <div className="flex items-center gap-2">
+                      <div className="relative flex-1">
+                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-black text-zinc-400">
+                          £
+                        </span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0.01"
+                          value={customDealInput}
+                          onChange={(e) => setCustomDealInput(e.target.value)}
+                          placeholder={customDealMode === 'flat' ? 'Amount off...' : 'Bundle total...'}
+                          className="w-full pl-6 pr-2 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-xs font-bold text-white tabular-nums"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!parseFloat(customDealInput) || parseFloat(customDealInput) <= 0}
+                        onClick={() => {
+                          const val = parseFloat(customDealInput);
+                          if (!val || val <= 0) return;
+                          if (customDealMode === 'flat') {
+                            setActiveDiscount({ kind: 'flat', value: val, label: `-£${val.toFixed(2)} Off` });
+                          } else if (basketItems.length === 0 && currentFieldAmount <= 0) {
+                            if (!itemDescription.trim() && !isMiscellaneous) {
+                              setItemDescription(`Custom Bundle (£${val.toFixed(2)})`);
+                            }
+                            setAmount(val.toFixed(2));
+                            setActiveDiscount(null);
+                          } else {
+                            setActiveDiscount({
+                              kind: 'bundle',
+                              targetPrice: val,
+                              label: `Bundle: £${val.toFixed(2)}`,
+                            });
+                          }
+                          setCustomDealInput('');
+                          setCustomDealMode('none');
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-zinc-950 text-xs font-black cursor-pointer"
+                      >
+                        Apply
+                      </button>
+                    </div>
+                  )}
                 </div>
-              ))}
+              )}
+
+              {/* Drawer: Store Credit & Gift Card */}
+              {activeTicketDrawer === 'credit' && (
+                <div className="p-2.5 rounded-xl bg-white text-zinc-900 space-y-2.5 animate-fade-in">
+                  <StoreCreditCheckoutPicker
+                    theme="light"
+                    checkoutTotal={checkoutTargetTotal}
+                    selectedCustomerId={storeCreditSelection?.customer.id || null}
+                    appliedAmount={storeCreditSelection?.amountToUse || 0}
+                    onApplyStoreCredit={handleApplyStoreCredit}
+                  />
+                  <GiftCardCheckoutPicker
+                    theme="light"
+                    checkoutTotal={checkoutTargetTotal}
+                    maxAllowedAmount={Math.max(0, checkoutTargetTotal - (storeCreditSelection?.amountToUse || 0))}
+                    selectedCardId={giftCardSelection?.card.id || null}
+                    appliedAmount={giftCardSelection?.amountToUse || 0}
+                    onApplyGiftCard={handleApplyGiftCard}
+                    onOpenGiftCardsTab={onOpenGiftCardsTab}
+                  />
+                </div>
+              )}
+
+              {/* Drawer: Sale Note */}
+              {activeTicketDrawer === 'note' && (
+                <div className="p-2.5 rounded-xl bg-zinc-900 border border-indigo-500/40 animate-fade-in">
+                  <input
+                    id="input-sale-notes"
+                    type="text"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Optional notes or receipt memo..."
+                    className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-700 text-xs font-medium text-white placeholder-zinc-500 focus:outline-hidden focus:border-indigo-400"
+                    autoFocus
+                  />
+                </div>
+              )}
             </div>
 
-            {errors.split && <p className="text-[11px] font-bold text-rose-600">{errors.split}</p>}
-          </div>
-        )}
-
-        {/* Quick Discount & Bundle Dropdown */}
-        <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-3 space-y-2.5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <label
-              htmlFor="select-quick-discount"
-              className="text-[11px] font-black uppercase tracking-wider text-zinc-600 flex items-center gap-1.5 shrink-0"
-            >
-              <Percent className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-              <span>Quick Discounts &amp; Bundles</span>
-            </label>
-
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
-              <div className="relative w-full sm:w-72">
-                <select
-                  id="select-quick-discount"
-                  value={selectedDiscountDropdownValue}
-                  onChange={(e) => handleSelectQuickDiscount(e.target.value)}
-                  className="w-full appearance-none min-h-[38px] pl-3 pr-9 py-1.5 text-xs font-bold rounded-xl border border-zinc-300 bg-white hover:border-zinc-400 focus:border-zinc-900 focus:outline-hidden text-zinc-900 cursor-pointer transition-all"
-                >
-                  <option value="none">No discount / Standard price</option>
-                  <optgroup label="Percentage Off">
-                    {QUICK_DISCOUNT_PERCENTS.map((pct) => (
-                      <option key={`pct-${pct}`} value={`pct-${pct}`} disabled={rawCheckoutSubtotal <= 0}>
-                        -{pct}% Off
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Flat £ Off">
-                    {QUICK_DISCOUNT_FLATS.map((amt) => (
-                      <option key={`flat-${amt}`} value={`flat-${amt}`} disabled={rawCheckoutSubtotal <= amt}>
-                        -£{amt} Off
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Bundle Deals">
-                    {QUICK_BUNDLE_PRESETS.map((bundle) => (
-                      <option key={`bundle-${bundle.price}`} value={`bundle-${bundle.price}`}>
-                        Bundle: {bundle.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Custom Deal">
-                    <option value="custom-flat">Custom -£ Off...</option>
-                    <option value="custom-bundle">Custom Bundle Price £...</option>
-                  </optgroup>
-                </select>
-                <ChevronDown className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+            {/* 4. Tactile 2x2 Payment Tender Pad */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-black uppercase tracking-wider text-zinc-400">
+                Payment Tender
               </div>
-
-              {customDealMode !== 'none' && (
-                <div className="flex items-center gap-1.5 animate-fade-in">
-                  <div className="relative flex-1 sm:flex-none">
-                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-zinc-400 pointer-events-none">
-                      £
-                    </span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      value={customDealInput}
-                      onChange={(e) => setCustomDealInput(e.target.value)}
-                      placeholder={customDealMode === 'flat' ? 'Off' : 'Total'}
-                      className="w-full sm:w-24 min-h-[38px] pl-6 pr-2 py-1 text-xs font-bold tabular-nums rounded-xl border border-zinc-300 bg-white text-zinc-900"
-                    />
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  id="btn-payment-cash"
+                  onClick={() => setPaymentMode('cash')}
+                  className={`min-h-[52px] px-3 py-2.5 rounded-xl border-2 text-left transition-all active:scale-[0.98] cursor-pointer flex items-center justify-between gap-2 ${
+                    paymentMode === 'cash'
+                      ? 'bg-emerald-400 border-emerald-200 text-zinc-950 shadow-md shadow-emerald-500/20'
+                      : 'bg-zinc-900 border-zinc-800 text-emerald-300 hover:border-emerald-500/50 hover:bg-zinc-800'
+                  }`}
+                >
+                  <div>
+                    <div className="text-xs font-black uppercase tracking-wider">Cash</div>
+                    <div className={`text-[10px] font-bold ${paymentMode === 'cash' ? 'text-zinc-900' : 'text-zinc-400'}`}>
+                      Till / Notes
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    disabled={!parseFloat(customDealInput) || parseFloat(customDealInput) <= 0}
-                    onClick={() => {
-                      const val = parseFloat(customDealInput);
-                      if (!val || val <= 0) return;
-                      if (customDealMode === 'flat') {
-                        setActiveDiscount({ kind: 'flat', value: val, label: `-£${val.toFixed(2)} Off` });
-                      } else if (basketItems.length === 0 && currentFieldAmount <= 0) {
-                        if (!itemDescription.trim() && !isMiscellaneous) {
-                          setItemDescription(`Custom Bundle (£${val.toFixed(2)})`);
-                        }
-                        setAmount(val.toFixed(2));
-                        setActiveDiscount(null);
-                      } else {
-                        setActiveDiscount({
-                          kind: 'bundle',
-                          targetPrice: val,
-                          label: `Bundle: £${val.toFixed(2)}`,
-                        });
-                      }
-                      setCustomDealInput('');
-                    }}
-                    className="min-h-[38px] px-3 py-1 rounded-xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 text-white text-xs font-bold cursor-pointer shrink-0"
-                  >
-                    Apply
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+                  <Banknote className="w-5 h-5 shrink-0" />
+                </button>
 
-          {pricing.discountAmount > 0 && (
-            <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-zinc-200/80">
-              <span className="text-[11px] font-black px-2.5 py-1 rounded-lg bg-rose-100 text-rose-900 border border-rose-300 tabular-nums">
-                {pricing.discountLabel}: Was {formatCurrency(pricing.rawSubtotal)} &rarr; Now{' '}
-                {formatCurrency(pricing.finalTotal)} (-{formatCurrency(pricing.discountAmount)})
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveDiscount(null);
-                  setCustomDealMode('none');
-                  setCustomDealInput('');
-                }}
-                className="text-[11px] font-bold text-zinc-500 hover:text-rose-700 underline cursor-pointer"
+                <button
+                  type="button"
+                  id="btn-payment-card"
+                  onClick={() => setPaymentMode('card')}
+                  className={`min-h-[52px] px-3 py-2.5 rounded-xl border-2 text-left transition-all active:scale-[0.98] cursor-pointer flex items-center justify-between gap-2 ${
+                    paymentMode === 'card'
+                      ? 'bg-sky-400 border-sky-200 text-zinc-950 shadow-md shadow-sky-500/20'
+                      : 'bg-zinc-900 border-zinc-800 text-sky-300 hover:border-sky-500/50 hover:bg-zinc-800'
+                  }`}
+                >
+                  <div>
+                    <div className="text-xs font-black uppercase tracking-wider">Card</div>
+                    <div className={`text-[10px] font-bold ${paymentMode === 'card' ? 'text-zinc-900' : 'text-zinc-400'}`}>
+                      PDQ Reader
+                    </div>
+                  </div>
+                  <CreditCard className="w-5 h-5 shrink-0" />
+                </button>
+
+                <button
+                  type="button"
+                  id="btn-payment-traded-out"
+                  onClick={() => setPaymentMode('traded_out')}
+                  className={`min-h-[52px] px-3 py-2.5 rounded-xl border-2 text-left transition-all active:scale-[0.98] cursor-pointer flex items-center justify-between gap-2 ${
+                    paymentMode === 'traded_out'
+                      ? 'bg-amber-400 border-amber-200 text-zinc-950 shadow-md shadow-amber-500/20'
+                      : 'bg-zinc-900 border-zinc-800 text-amber-300 hover:border-amber-500/50 hover:bg-zinc-800'
+                  }`}
+                  title="Item traded out from vendor's inventory/till"
+                >
+                  <div>
+                    <div className="text-xs font-black uppercase tracking-wider">Trade Out</div>
+                    <div className={`text-[10px] font-bold ${paymentMode === 'traded_out' ? 'text-zinc-900' : 'text-zinc-400'}`}>
+                      Trade / Credit
+                    </div>
+                  </div>
+                  <ArrowLeftRight className="w-5 h-5 shrink-0" />
+                </button>
+
+                <button
+                  type="button"
+                  id="btn-payment-split"
+                  onClick={() => setPaymentMode('split')}
+                  className={`min-h-[52px] px-3 py-2.5 rounded-xl border-2 text-left transition-all active:scale-[0.98] cursor-pointer flex items-center justify-between gap-2 ${
+                    paymentMode === 'split'
+                      ? 'bg-cyan-400 border-cyan-200 text-zinc-950 shadow-md shadow-cyan-500/20'
+                      : 'bg-zinc-900 border-zinc-800 text-cyan-300 hover:border-cyan-500/50 hover:bg-zinc-800'
+                  }`}
+                  title="Split payment across Cash, Card, or Trade Out"
+                >
+                  <div>
+                    <div className="text-xs font-black uppercase tracking-wider">Split Pay</div>
+                    <div className={`text-[10px] font-bold ${paymentMode === 'split' ? 'text-zinc-900' : 'text-zinc-400'}`}>
+                      Mixed Tender
+                    </div>
+                  </div>
+                  <Split className="w-5 h-5 shrink-0" />
+                </button>
+              </div>
+            </div>
+
+            {/* Cash Change Calculator (when Cash is active) */}
+            {paymentMode === 'cash' && <PosCashTenderBar totalDue={checkoutTargetTotal} />}
+
+            {/* Split Payment Breakdown (when Split Pay is active) */}
+            {paymentMode === 'split' && (
+              <div
+                id="panel-split-payment"
+                className="rounded-xl bg-zinc-900 border border-cyan-500/45 p-3 space-y-2.5 animate-fade-in"
               >
-                Clear Discount
-              </button>
-            </div>
-          )}
-        </div>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-black uppercase tracking-wider text-cyan-300">
+                    Split Breakdown
+                  </span>
+                  {checkoutTargetTotal > 0 && (
+                    <span
+                      className={`px-2 py-0.5 rounded-md font-black text-[11px] tabular-nums ${
+                        isSplitBalanced
+                          ? 'bg-emerald-400 text-zinc-950'
+                          : splitRemaining > 0
+                          ? 'bg-amber-400 text-zinc-950'
+                          : 'bg-rose-500 text-white'
+                      }`}
+                    >
+                      {isSplitBalanced
+                        ? 'Balanced ✓'
+                        : splitRemaining > 0
+                        ? `Rem: ${formatCurrency(splitRemaining)}`
+                        : `Over: ${formatCurrency(Math.abs(splitRemaining))}`}
+                    </span>
+                  )}
+                </div>
 
-        {/* Customer Store Credit & Gift Card Payment Pickers */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          <StoreCreditCheckoutPicker
-            theme="light"
-            checkoutTotal={checkoutTargetTotal}
-            selectedCustomerId={storeCreditSelection?.customer.id || null}
-            appliedAmount={storeCreditSelection?.amountToUse || 0}
-            onApplyStoreCredit={handleApplyStoreCredit}
-          />
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { key: 'cash', label: 'Cash' },
+                      { key: 'card', label: 'Card' },
+                      {
+                        key: 'traded_out',
+                        label: giftCardSelection || storeCreditSelection ? 'Credit/Trade' : 'Trade',
+                      },
+                    ] as const
+                  ).map(({ key, label }) => (
+                    <div key={key} className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[10px] font-bold uppercase text-zinc-400">{label}</label>
+                        {checkoutTargetTotal > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => handleFillRemainder(key)}
+                            className="text-[10px] font-black text-zinc-950 bg-cyan-400 hover:bg-cyan-300 px-1.5 py-0.5 rounded cursor-pointer"
+                          >
+                            Rem
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={splitAmounts[key]}
+                        onChange={(e) => {
+                          setSplitAmounts((prev) => ({ ...prev, [key]: e.target.value }));
+                          if (errors.split) setErrors((prev) => ({ ...prev, split: '' }));
+                        }}
+                        placeholder="0.00"
+                        className="w-full px-2 py-1.5 text-xs font-black font-mono tabular-nums rounded-lg border border-zinc-700 bg-zinc-950 text-white focus:outline-hidden focus:border-cyan-400"
+                      />
+                    </div>
+                  ))}
+                </div>
 
-          <GiftCardCheckoutPicker
-            theme="light"
-            checkoutTotal={checkoutTargetTotal}
-            maxAllowedAmount={Math.max(0, checkoutTargetTotal - (storeCreditSelection?.amountToUse || 0))}
-            selectedCardId={giftCardSelection?.card.id || null}
-            appliedAmount={giftCardSelection?.amountToUse || 0}
-            onApplyGiftCard={handleApplyGiftCard}
-            onOpenGiftCardsTab={onOpenGiftCardsTab}
-          />
-        </div>
+                {errors.split && <p className="text-xs font-bold text-rose-400">{errors.split}</p>}
+              </div>
+            )}
 
-        {errors.checkout && (
-          <p className="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl">
-            {errors.checkout}
-          </p>
-        )}
-
-        {/* Optional Notes & Action Submit */}
-        <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-zinc-100">
-          <div className="flex-1 min-w-0">
-            <input
-              type="text"
-              id="input-sale-notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Optional notes or receipt memo..."
-              className="w-full px-3 py-2 text-xs rounded-xl border border-zinc-200 bg-zinc-50/60 hover:bg-white focus:bg-white focus:border-zinc-900 focus:outline-hidden text-zinc-800"
-            />
+            {errors.checkout && (
+              <div className="p-2.5 rounded-xl bg-rose-950 border border-rose-500/60 text-xs font-bold text-rose-200">
+                {errors.checkout}
+              </div>
+            )}
           </div>
 
-          <div className="flex items-stretch gap-2 w-full sm:w-auto">
-            <button
-              type="button"
-              id="btn-form-sound-toggle"
-              onClick={toggleSound}
-              className={`min-h-[44px] px-3 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap ${
-                soundEnabled
-                  ? 'bg-zinc-100 text-emerald-800 border-emerald-300/80 hover:bg-emerald-50'
-                  : 'bg-zinc-100 text-zinc-400 border-zinc-200 hover:bg-zinc-200 hover:text-zinc-600'
-              }`}
-              title={soundEnabled ? 'Checkout sound is ON (click to mute)' : 'Checkout sound is OFF (click to turn on)'}
-              aria-label="Toggle checkout chime sound"
-            >
-              {soundEnabled ? (
-                <>
-                  <Volume2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span className="text-[11px] font-bold">Sound: ON</span>
-                </>
-              ) : (
-                <>
-                  <VolumeX className="w-4 h-4 text-zinc-400 shrink-0" />
-                  <span className="text-[11px] font-bold">Sound: OFF</span>
-                </>
-              )}
-            </button>
-
+          {/* Dominant Hardware POS CHARGE Button */}
+          <div className="pt-2 border-t border-zinc-800">
             <button
               type="submit"
               id="btn-submit-new-sale"
               disabled={isCheckingOut}
-              className="flex-1 sm:flex-none min-w-0 min-h-[44px] px-4 sm:px-6 py-2.5 bg-zinc-950 hover:bg-zinc-800 disabled:opacity-50 text-white font-black text-xs rounded-xl shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-98 whitespace-nowrap"
+              className="w-full min-h-[58px] px-4 py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 active:scale-[0.99] disabled:opacity-50 text-zinc-950 font-black text-base sm:text-lg tracking-tight shadow-lg shadow-emerald-500/20 transition-all cursor-pointer flex items-center justify-center gap-2.5 whitespace-nowrap"
             >
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span className="truncate">
-                {basketItems.length > 0
-                  ? `Checkout Basket (${basketItems.length} • ${formatCurrency(pricing.finalTotal)})`
+              <CheckCircle2 className="w-5 h-5 shrink-0 stroke-[2.75]" />
+              <span className="truncate font-mono tabular-nums">
+                {isCheckingOut
+                  ? 'PROCESSING...'
+                  : basketItems.length > 0
+                  ? `CHARGE BASKET (${basketItems.length}) · ${formatCurrency(checkoutTargetTotal)}`
                   : paymentMode === 'split'
-                  ? `Record Split Sale${pricing.finalTotal > 0 ? ` (${formatCurrency(pricing.finalTotal)})` : ''}`
-                  : `Record Sale${pricing.finalTotal > 0 ? ` (${formatCurrency(pricing.finalTotal)})` : ''}`}
+                  ? `CHARGE SPLIT · ${formatCurrency(checkoutTargetTotal)}`
+                  : `CHARGE ${formatCurrency(checkoutTargetTotal)}`}
               </span>
             </button>
           </div>

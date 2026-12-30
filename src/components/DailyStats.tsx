@@ -25,261 +25,246 @@ export const DailyStats: React.FC<DailyStatsProps> = ({
 
   return (
     <div className="space-y-4" id="section-daily-stats">
-      {/* 5 Sales Ledger KPI Cards - Locked securely to mobile screen */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5 w-full max-w-full">
+      {/* 5 POS Register Summary Tiles */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 w-full max-w-full">
         {/* Total Day Gross Sales Revenue - Protected behind passcode */}
         <div
           id="card-total-sales-gross"
-          className="col-span-2 sm:col-span-1 bg-zinc-950 text-white rounded-2xl border border-zinc-800 p-4 sm:p-5 shadow-md relative overflow-hidden ring-1 ring-white/10 flex flex-col justify-between"
+          className="col-span-2 sm:col-span-1 bg-zinc-950 text-white rounded-xl border border-zinc-800 p-3.5 sm:p-4 relative overflow-hidden flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-black uppercase tracking-wider text-zinc-400">
               Total Sales
             </span>
             {isUnlocked ? (
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400 bg-emerald-950 border border-emerald-500/40 px-2 py-0.5 rounded-md">
-                  Unlocked
-                </span>
-                <button
-                  type="button"
-                  id="btn-lock-total-sales"
-                  onClick={lock}
-                  className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white border border-zinc-700 transition-colors cursor-pointer"
-                  title="Lock Total Sales"
-                >
-                  <Unlock className="w-3.5 h-3.5 text-emerald-400" />
-                </button>
-              </div>
+              <button
+                type="button"
+                id="btn-lock-total-sales"
+                onClick={lock}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-emerald-400 border border-zinc-700 text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer"
+                title="Lock Total Sales"
+              >
+                <Unlock className="w-3 h-3 shrink-0" />
+                <span>Lock</span>
+              </button>
             ) : (
               <button
                 type="button"
                 id="btn-unlock-total-sales"
                 onClick={() => setIsPasscodeModalOpen(true)}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-amber-400 hover:text-amber-300 border border-zinc-700/80 transition-all text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-amber-400 hover:text-amber-300 border border-zinc-700 transition-colors text-[10px] font-black uppercase tracking-wider cursor-pointer"
                 title="Sign in to unlock total sales"
               >
-                <Lock className="w-3.5 h-3.5" />
+                <Lock className="w-3 h-3 shrink-0" />
                 <span>Locked</span>
               </button>
             )}
           </div>
 
-          <div className="mt-3">
+          <div className="mt-2">
             {isUnlocked ? (
-              <div className="text-2xl sm:text-3xl font-black tracking-tight text-white tabular-nums break-words animate-fade-in">
+              <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-emerald-400 tabular-nums break-words animate-fade-in">
                 {formatCurrency(summary.totalRevenue)}
               </div>
             ) : (
               <div
                 onClick={() => setIsPasscodeModalOpen(true)}
-                className="cursor-pointer group py-1"
+                className="cursor-pointer group"
                 title="Sign in with authorization code to view total sales"
               >
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-2xl sm:text-3xl font-mono tracking-widest text-zinc-500 font-bold select-none group-hover:text-zinc-400 transition-colors">
+                  <span className="text-xl sm:text-2xl font-mono tracking-widest text-zinc-500 font-bold select-none group-hover:text-zinc-300 transition-colors">
                     ••••••••
                   </span>
-                  <span className="text-[10px] font-black uppercase text-emerald-400 bg-emerald-950/80 border border-emerald-500/50 px-2 py-0.5 rounded-md group-hover:bg-emerald-900 transition-colors flex items-center gap-1">
-                    <KeyRound className="w-3 h-3" /> Sign In
+                  <span className="text-[10px] font-black uppercase text-emerald-400 inline-flex items-center gap-1">
+                    <KeyRound className="w-3 h-3" /> Unlock
                   </span>
                 </div>
-                <p className="text-[11px] text-zinc-500 mt-1 font-medium group-hover:text-zinc-400 transition-colors">
-                  Tap to enter code & view
-                </p>
               </div>
             )}
 
-            <div className="flex items-center gap-1.5 mt-2 text-xs text-zinc-400 font-medium flex-wrap">
-              <Receipt className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span>
+            <div className="flex items-center gap-1.5 mt-1.5 text-[11px] text-zinc-400 font-medium">
+              <Receipt className="w-3 h-3 text-emerald-400 shrink-0" />
+              <span className="tabular-nums">
                 <strong className="text-white font-bold">{summary.totalCount}</strong>{' '}
-                {summary.totalCount === 1 ? 'sale' : 'sales'} logged
+                {summary.totalCount === 1 ? 'sale' : 'sales'} today
               </span>
             </div>
           </div>
         </div>
 
-        {/* Cash Sales Card (Clickable Filter) */}
+        {/* Cash Sales Tile (Clickable Filter) */}
         <button
           type="button"
           id="btn-stat-filter-cash"
           onClick={() => onSelectPaymentFilter(selectedPaymentFilter === 'cash' ? 'all' : 'cash')}
-          className={`text-left rounded-2xl border p-4 sm:p-5 shadow-xs transition-all cursor-pointer relative ${
+          className={`text-left rounded-xl border p-3.5 sm:p-4 transition-all cursor-pointer flex flex-col justify-between ${
             selectedPaymentFilter === 'cash'
-              ? 'bg-emerald-950 text-white border-emerald-500 ring-2 ring-emerald-500/50 shadow-md'
-              : 'bg-white border-zinc-300 hover:border-emerald-500 hover:shadow-sm'
+              ? 'bg-emerald-950 text-white border-emerald-500 ring-2 ring-emerald-500/40'
+              : 'bg-white border-zinc-300 hover:border-emerald-500'
           }`}
         >
-          <div className="flex items-center justify-between gap-1 flex-wrap">
+          <div className="flex items-center justify-between gap-1">
             <span
-              className={`text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+              className={`text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 ${
                 selectedPaymentFilter === 'cash' ? 'text-emerald-300' : 'text-emerald-800'
               }`}
             >
-              <Banknote className="w-4 h-4 shrink-0" /> Cash
+              <Banknote className="w-3.5 h-3.5 shrink-0" /> Cash
             </span>
             <span
-              className={`text-xs font-extrabold px-2 py-0.5 rounded-full ${
-                selectedPaymentFilter === 'cash'
-                  ? 'bg-emerald-500 text-zinc-950 font-black'
-                  : 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+              className={`text-[11px] font-black font-mono tabular-nums ${
+                selectedPaymentFilter === 'cash' ? 'text-emerald-300' : 'text-zinc-500'
               }`}
             >
-              {summary.cashCount}
+              {summary.cashCount} tx
             </span>
           </div>
-          <div className="mt-3">
+          <div className="mt-2">
             <div
-              className={`text-2xl font-black tracking-tight tabular-nums break-words ${
+              className={`text-xl sm:text-2xl font-black font-mono tracking-tight tabular-nums break-words ${
                 selectedPaymentFilter === 'cash' ? 'text-white' : 'text-zinc-950'
               }`}
             >
               {isUnlocked ? (
                 formatCurrency(summary.cashRevenue)
               ) : (
-                <span className="font-mono tracking-widest text-zinc-400 select-none">••••••••</span>
+                <span className="tracking-widest text-zinc-400 select-none">••••••••</span>
               )}
             </div>
             <div
-              className={`text-xs font-bold mt-1.5 ${
+              className={`text-[11px] font-bold mt-1 tabular-nums ${
                 selectedPaymentFilter === 'cash' ? 'text-emerald-300' : 'text-emerald-700'
               }`}
             >
-              {isUnlocked ? `${cashPct.toFixed(1)}% volume` : '••% volume'}
+              {isUnlocked ? `${cashPct.toFixed(1)}% of till` : '••% of till'}
             </div>
           </div>
         </button>
 
-        {/* Card Sales Card (Clickable Filter) */}
+        {/* Card Sales Tile (Clickable Filter) */}
         <button
           type="button"
           id="btn-stat-filter-card"
           onClick={() => onSelectPaymentFilter(selectedPaymentFilter === 'card' ? 'all' : 'card')}
-          className={`text-left rounded-2xl border p-4 sm:p-5 shadow-xs transition-all cursor-pointer relative ${
+          className={`text-left rounded-xl border p-3.5 sm:p-4 transition-all cursor-pointer flex flex-col justify-between ${
             selectedPaymentFilter === 'card'
-              ? 'bg-blue-950 text-white border-blue-500 ring-2 ring-blue-500/50 shadow-md'
-              : 'bg-white border-zinc-300 hover:border-blue-500 hover:shadow-sm'
+              ? 'bg-blue-950 text-white border-blue-500 ring-2 ring-blue-500/40'
+              : 'bg-white border-zinc-300 hover:border-blue-500'
           }`}
         >
-          <div className="flex items-center justify-between gap-1 flex-wrap">
+          <div className="flex items-center justify-between gap-1">
             <span
-              className={`text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${
-                selectedPaymentFilter === 'card' ? 'text-blue-300' : 'text-blue-800'
+              className={`text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 ${
+                selectedPaymentFilter === 'card' ? 'text-sky-300' : 'text-blue-800'
               }`}
             >
-              <CreditCard className="w-4 h-4 shrink-0" /> Card
+              <CreditCard className="w-3.5 h-3.5 shrink-0" /> Card
             </span>
             <span
-              className={`text-xs font-extrabold px-2 py-0.5 rounded-full ${
-                selectedPaymentFilter === 'card'
-                  ? 'bg-blue-400 text-zinc-950 font-black'
-                  : 'bg-blue-100 text-blue-900 border border-blue-300'
+              className={`text-[11px] font-black font-mono tabular-nums ${
+                selectedPaymentFilter === 'card' ? 'text-sky-300' : 'text-zinc-500'
               }`}
             >
-              {summary.cardCount}
+              {summary.cardCount} tx
             </span>
           </div>
-          <div className="mt-3">
+          <div className="mt-2">
             <div
-              className={`text-2xl font-black tracking-tight tabular-nums break-words ${
+              className={`text-xl sm:text-2xl font-black font-mono tracking-tight tabular-nums break-words ${
                 selectedPaymentFilter === 'card' ? 'text-white' : 'text-zinc-950'
               }`}
             >
               {isUnlocked ? (
                 formatCurrency(summary.cardRevenue)
               ) : (
-                <span className="font-mono tracking-widest text-zinc-400 select-none">••••••••</span>
+                <span className="tracking-widest text-zinc-400 select-none">••••••••</span>
               )}
             </div>
             <div
-              className={`text-xs font-bold mt-1.5 ${
-                selectedPaymentFilter === 'card' ? 'text-blue-300' : 'text-blue-700'
+              className={`text-[11px] font-bold mt-1 tabular-nums ${
+                selectedPaymentFilter === 'card' ? 'text-sky-300' : 'text-blue-700'
               }`}
             >
-              {isUnlocked ? `${cardPct.toFixed(1)}% volume` : '••% volume'}
+              {isUnlocked ? `${cardPct.toFixed(1)}% of till` : '••% of till'}
             </div>
           </div>
         </button>
 
-        {/* Trade Out Sales Card (Clickable Filter) */}
+        {/* Trade Out Sales Tile (Clickable Filter) */}
         <button
           type="button"
           id="btn-stat-filter-traded-out"
           onClick={() => onSelectPaymentFilter(selectedPaymentFilter === 'traded_out' ? 'all' : 'traded_out')}
-          className={`text-left rounded-2xl border p-4 sm:p-5 shadow-xs transition-all cursor-pointer relative ${
+          className={`text-left rounded-xl border p-3.5 sm:p-4 transition-all cursor-pointer flex flex-col justify-between ${
             selectedPaymentFilter === 'traded_out'
-              ? 'bg-amber-950 text-white border-amber-500 ring-2 ring-amber-500/50 shadow-md'
-              : 'bg-white border-zinc-300 hover:border-amber-500 hover:shadow-sm'
+              ? 'bg-amber-950 text-white border-amber-500 ring-2 ring-amber-500/40'
+              : 'bg-white border-zinc-300 hover:border-amber-500'
           }`}
         >
-          <div className="flex items-center justify-between gap-1 flex-wrap">
+          <div className="flex items-center justify-between gap-1">
             <span
-              className={`text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+              className={`text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 ${
                 selectedPaymentFilter === 'traded_out' ? 'text-amber-300' : 'text-amber-900'
               }`}
             >
-              <ArrowLeftRight className="w-4 h-4 shrink-0" /> Trade Out
+              <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" /> Trade Out
             </span>
             <span
-              className={`text-xs font-extrabold px-2 py-0.5 rounded-full ${
-                selectedPaymentFilter === 'traded_out'
-                  ? 'bg-amber-400 text-zinc-950 font-black'
-                  : 'bg-amber-100 text-amber-900 border border-amber-300'
+              className={`text-[11px] font-black font-mono tabular-nums ${
+                selectedPaymentFilter === 'traded_out' ? 'text-amber-300' : 'text-zinc-500'
               }`}
             >
-              {summary.tradedOutCount}
+              {summary.tradedOutCount} tx
             </span>
           </div>
-          <div className="mt-3">
+          <div className="mt-2">
             <div
-              className={`text-2xl font-black tracking-tight tabular-nums break-words ${
+              className={`text-xl sm:text-2xl font-black font-mono tracking-tight tabular-nums break-words ${
                 selectedPaymentFilter === 'traded_out' ? 'text-white' : 'text-zinc-950'
               }`}
             >
               {isUnlocked ? (
                 formatCurrency(summary.tradedOutRevenue)
               ) : (
-                <span className="font-mono tracking-widest text-zinc-400 select-none">••••••••</span>
+                <span className="tracking-widest text-zinc-400 select-none">••••••••</span>
               )}
             </div>
             <div
-              className={`text-xs font-bold mt-1.5 ${
+              className={`text-[11px] font-bold mt-1 tabular-nums ${
                 selectedPaymentFilter === 'traded_out' ? 'text-amber-300' : 'text-amber-700'
               }`}
             >
-              {isUnlocked ? `${tradedOutPct.toFixed(1)}% volume` : '••% volume'}
+              {isUnlocked ? `${tradedOutPct.toFixed(1)}% of till` : '••% of till'}
             </div>
           </div>
         </button>
 
-        {/* Average Ticket Card */}
-        <div className="bg-white rounded-2xl border border-zinc-300 p-4 sm:p-5 shadow-xs relative overflow-hidden flex flex-col justify-between">
+        {/* Average Ticket Tile */}
+        <div className="bg-white rounded-xl border border-zinc-300 p-3.5 sm:p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-600">
+            <span className="text-[11px] font-black uppercase tracking-wider text-zinc-600 flex items-center gap-1.5">
+              <TrendingUp className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               Avg Ticket
             </span>
-            <div className="p-2 rounded-xl bg-zinc-100 border border-zinc-200 text-zinc-800">
-              <TrendingUp className="w-4 h-4 text-emerald-600" />
-            </div>
           </div>
-          <div className="mt-3">
+          <div className="mt-2">
             {isUnlocked ? (
               <>
-                <div className="text-2xl font-black tracking-tight text-zinc-950 tabular-nums break-words animate-fade-in">
+                <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-zinc-950 tabular-nums break-words animate-fade-in">
                   {formatCurrency(summary.averageTicket)}
                 </div>
-                <div className="flex items-center gap-1.5 mt-1.5 text-xs text-zinc-500 font-medium">
-                  <span>Avg per recorded sale</span>
+                <div className="text-[11px] text-zinc-500 font-semibold mt-1">
+                  Per recorded sale
                 </div>
               </>
             ) : (
               <div
                 onClick={() => setIsPasscodeModalOpen(true)}
-                className="cursor-pointer group py-1"
+                className="cursor-pointer group"
                 title="Sign in with authorization code to view"
               >
-                <div className="text-2xl font-mono tracking-widest text-zinc-400 select-none group-hover:text-zinc-600 transition-colors">
+                <div className="text-xl sm:text-2xl font-mono tracking-widest text-zinc-400 select-none group-hover:text-zinc-600 transition-colors">
                   ••••••••
                 </div>
                 <div className="flex items-center gap-1 text-[11px] text-zinc-400 mt-1 font-medium group-hover:text-emerald-700 transition-colors">
