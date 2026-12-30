@@ -208,31 +208,26 @@ export default function App() {
       />
 
       {/* Main Container - Locked to mobile viewport */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6 overflow-x-hidden">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-4 space-y-4 overflow-x-hidden">
 
         {/* TAB 1: Main Sales Ledger View */}
         {activeTab === 'ledger' && (
-          <div className="space-y-6 animate-fade-in" id="tab-content-ledger">
+          <div className="space-y-4 animate-fade-in" id="tab-content-ledger">
             {/* Day Headline & Filter Warning */}
-            <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-3">
-              <div>
-                <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-zinc-950">
-                  Sales Ledger for {formatDisplayDate(currentDateKey)}
-                </h2>
-                <p className="text-xs font-medium text-zinc-500 mt-1">
-                  Live gross sales, payment breakdown, and vendor performance summary
-                </p>
-              </div>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <h2 className="text-lg sm:text-xl font-black tracking-tight text-zinc-950">
+                Sales Ledger — {formatDisplayDate(currentDateKey)}
+              </h2>
 
               <div className="flex items-center gap-2 self-start sm:self-auto">
                 <button
                   type="button"
                   id="btn-switch-to-vendor-check"
                   onClick={() => setActiveTab('vendor-check')}
-                  className="text-xs font-bold text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-3.5 py-2 rounded-xl flex items-center gap-2 shadow-2xs transition-colors cursor-pointer"
+                  className="text-xs font-bold text-amber-950 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
                 >
                   <ArrowLeftRight className="w-3.5 h-3.5 text-amber-700" />
-                  <span>Vendor Weekly (Sun–Sat) & Daily</span>
+                  <span>Vendor Weekly & Daily</span>
                 </button>
 
                 {(selectedPaymentFilter !== 'all' || selectedVendor !== 'all') && (

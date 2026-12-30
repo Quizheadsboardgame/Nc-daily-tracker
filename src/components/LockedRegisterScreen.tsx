@@ -527,56 +527,42 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
 
   return (
     <div className="min-h-screen bg-zinc-950 text-white flex flex-col font-sans selection:bg-emerald-500 selection:text-zinc-950">
-      {/* Top Bar - Minimal POS Terminal Header */}
-      <header className="border-b border-zinc-800/80 bg-zinc-900/95 backdrop-blur-md sm:sticky sm:top-0 z-30 shadow-md">
-        <div className="max-w-5xl mx-auto px-3 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+      {/* Top Bar - Compact POS Terminal Header */}
+      <header className="border-b border-zinc-800/80 bg-zinc-900/95 backdrop-blur-md sticky top-0 z-30 shadow-sm">
+        <div className="max-w-5xl mx-auto px-2.5 sm:px-4 py-1.5 flex items-center justify-between gap-2">
           {/* Brand & Locked Badge */}
-          <div className="flex items-center justify-between gap-2.5 min-w-0">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-emerald-500/35 to-teal-500/25 border border-emerald-400/70 text-white flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
-                <Database className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-300" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-sm sm:text-lg font-black tracking-tight text-white truncate">
-                    Daily Sales Tracker
-                  </h1>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black bg-amber-400 text-zinc-950 shadow-sm shadow-amber-500/30 whitespace-nowrap shrink-0">
-                    <Lock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-zinc-950" />
-                    <span className="sm:hidden">Locked</span>
-                    <span className="hidden sm:inline">Register Terminal (Locked)</span>
-                  </span>
-                </div>
-                <p className="hidden sm:block text-[11px] text-zinc-300 font-medium">
-                  Fast counter sale entry • Ledger information &amp; reports hidden
-                </p>
-              </div>
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-emerald-500/35 to-teal-500/25 border border-emerald-400/70 text-white flex items-center justify-center shrink-0">
+              <Database className="w-3.5 h-3.5 text-emerald-300" />
             </div>
-
-            <div className="flex sm:hidden items-center gap-1 text-[11px] text-cyan-300 font-bold shrink-0 whitespace-nowrap">
-              <Calendar className="w-3 h-3 text-cyan-400" />
-              <span>{currentDateKey}</span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h1 className="text-sm font-black tracking-tight text-white truncate">
+                Daily Sales
+              </h1>
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-zinc-950 whitespace-nowrap shrink-0">
+                <Lock className="w-2.5 h-2.5 text-zinc-950" />
+                <span>Locked</span>
+              </span>
             </div>
           </div>
 
-          {/* Right Status & Log In Action */}
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end">
-            <div className="hidden md:flex items-center gap-2 text-xs text-cyan-200 font-semibold whitespace-nowrap">
-              <Calendar className="w-3.5 h-3.5 text-cyan-400" />
+          {/* Right Status & Compact Actions */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="hidden md:flex items-center gap-1.5 text-[11px] text-cyan-200 font-semibold whitespace-nowrap mr-1">
+              <Calendar className="w-3 h-3 text-cyan-400" />
               <span>{formatDisplayDate(currentDateKey)}</span>
             </div>
 
-            {/* Audio Unlock Warning / Prompt if device browser blocked audio */}
             {!isAudioActive && soundEnabled && (
               <button
                 type="button"
                 id="btn-pos-activate-audio"
                 onClick={unlockAudio}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] text-xs font-black rounded-xl bg-amber-400 text-zinc-950 border border-amber-200 hover:bg-amber-300 transition animate-pulse cursor-pointer shadow-lg shadow-amber-500/30 whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1 px-2 h-8 text-[11px] font-black rounded-lg bg-amber-400 text-zinc-950 border border-amber-200 hover:bg-amber-300 transition animate-pulse cursor-pointer whitespace-nowrap"
                 title="Browser requires 1 tap to allow sound on this device. Click to activate!"
               >
                 <Volume2 className="w-3.5 h-3.5 text-zinc-950 shrink-0" />
-                <span>Tap to Enable Sound</span>
+                <span className="hidden sm:inline">Enable Sound</span>
               </button>
             )}
 
@@ -585,25 +571,20 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
               type="button"
               id="btn-pos-sound-toggle"
               onClick={toggleSound}
-              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] text-xs font-extrabold rounded-xl border transition-all cursor-pointer shadow-sm whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1 px-2 h-8 text-[11px] font-extrabold rounded-lg border transition-all cursor-pointer whitespace-nowrap ${
                 soundEnabled
-                  ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 hover:bg-emerald-500/30 shadow-emerald-500/15'
+                  ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 hover:bg-emerald-500/30'
                   : 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:text-white'
               }`}
               title={soundEnabled ? 'Checkout sound is ON (click to mute)' : 'Checkout sound is OFF (click to turn on)'}
               aria-label="Toggle checkout chime sound"
             >
               {soundEnabled ? (
-                <>
-                  <Volume2 className="w-4 h-4 text-emerald-300 shrink-0" />
-                  <span>Sound: ON</span>
-                </>
+                <Volume2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
               ) : (
-                <>
-                  <VolumeX className="w-4 h-4 text-zinc-400 shrink-0" />
-                  <span>Sound: OFF</span>
-                </>
+                <VolumeX className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
               )}
+              <span className="hidden sm:inline">{soundEnabled ? 'ON' : 'OFF'}</span>
             </button>
 
             {/* Test Sound Button */}
@@ -612,10 +593,10 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
                 type="button"
                 id="btn-pos-test-sound"
                 onClick={testMarioSound}
-                className="inline-flex items-center justify-center gap-1 px-3 min-h-[40px] text-xs font-extrabold rounded-xl border border-cyan-400/60 bg-cyan-500/20 text-cyan-200 hover:text-white hover:bg-cyan-500/30 transition cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center px-2 h-8 text-xs font-extrabold rounded-lg border border-cyan-400/60 bg-cyan-500/20 text-cyan-200 hover:text-white hover:bg-cyan-500/30 transition cursor-pointer whitespace-nowrap shrink-0"
                 title="Test Mario Coin sound effect on this device"
               >
-                <span>Test 🪙</span>
+                🪙
               </button>
             )}
 
@@ -623,12 +604,11 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
               type="button"
               id="btn-login-full-experience"
               onClick={() => setIsPasscodeModalOpen(true)}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[40px] text-xs font-black text-zinc-950 bg-gradient-to-r from-emerald-400 via-green-400 to-lime-400 hover:from-emerald-300 hover:to-lime-300 active:scale-98 rounded-xl shadow-lg shadow-emerald-500/30 transition-all cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1 px-2.5 h-8 text-[11px] font-black text-zinc-950 bg-gradient-to-r from-emerald-400 via-green-400 to-lime-400 hover:from-emerald-300 hover:to-lime-300 active:scale-98 rounded-lg shadow-sm transition-all cursor-pointer whitespace-nowrap"
               title="Enter passcode to unlock full dashboard and tabs"
             >
-              <KeyRound className="w-4 h-4 text-zinc-950 shrink-0" />
-              <span className="sm:hidden">Log In</span>
-              <span className="hidden sm:inline">Log In for Full Access</span>
+              <KeyRound className="w-3.5 h-3.5 text-zinc-950 shrink-0" />
+              <span>Log In</span>
             </button>
           </div>
         </div>
@@ -636,7 +616,7 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
 
       {/* Main Terminal Body */}
       <main
-        className={`flex-1 w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5 transition-[max-width] duration-200 ${
+        className={`flex-1 w-full mx-auto px-3 sm:px-6 py-3 sm:py-4 space-y-3 sm:space-y-4 transition-[max-width] duration-200 ${
           terminalMode === 'vendor-sales' && isVendorSalesUnlocked ? 'max-w-5xl' : 'max-w-3xl'
         }`}
       >

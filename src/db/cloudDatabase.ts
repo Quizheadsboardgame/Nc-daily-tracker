@@ -1708,9 +1708,47 @@ class CloudSalesDatabase {
     const list = this.salesmenList.filter(
       (v) => v && v.trim() && !this.removedVendors.has(v.trim().toLowerCase()) && v.trim().toLowerCase() !== 'kerion'
     );
-    return Array.from(new Set(list)).sort((a, b) =>
-      a.localeCompare(b, undefined, { sensitivity: 'base' })
-    );
+    const unique = Array.from(new Set(list));
+
+    // Aggregate all-time sales revenue & count per vendor (mapping legacy Newtons aliases)
+    const revenueByLower = new Map<string, number>();
+    const countByLower = new Map<string, number>();
+
+    const normalizeSalesVendorKey = (rawName: string): string => {
+      const lower = (rawName || '').trim().toLowerCase();
+      if (lower === 'newtons cards') return 'newtons singles';
+      if (lower === 'newtons accessories and corner' || lower === 'newtons accessories and corners') {
+        return 'newtons other';
+      }
+      return lower;
+    };
+
+    for (const sale of this.salesCache.values()) {
+      const key = normalizeSalesVendorKey(sale.salesmanName);
+      if (!key) continue;
+      revenueByLower.set(key, (revenueByLower.get(key) || 0) + (Number(sale.amount) || 0));
+      countByLower.set(key, (countByLower.get(key) || 0) + 1);
+    }
+
+    const isLockedFirst = (name: string): boolean => name.trim().toLowerCase() === 'newtons singles';
+
+    return unique.sort((a, b) => {
+      const aFirst = isLockedFirst(a);
+      const bFirst = isLockedFirst(b);
+      if (aFirst && !bFirst) return -1;
+      if (!aFirst && bFirst) return 1;
+
+      const aKey = a.trim().toLowerCase();
+      const bKey = b.trim().toLowerCase();
+
+      const revDiff = (revenueByLower.get(bKey) || 0) - (revenueByLower.get(aKey) || 0);
+      if (Math.abs(revDiff) > 0.001) return revDiff;
+
+      const countDiff = (countByLower.get(bKey) || 0) - (countByLower.get(aKey) || 0);
+      if (countDiff !== 0) return countDiff;
+
+      return a.localeCompare(b, undefined, { sensitivity: 'base' });
+    });
   }
 
   public getKnownSalesmen(): string[] {

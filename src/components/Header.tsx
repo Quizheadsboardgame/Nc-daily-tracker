@@ -214,156 +214,163 @@ export const Header: React.FC<HeaderProps> = ({
   const currentTabItem = tabItems.find((t) => t.id === activeTab) || tabItems[0];
 
   return (
-    <header className="bg-zinc-950 text-white border-b border-zinc-850 lg:sticky lg:top-0 z-30 shadow-md" id="app-header">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-3.5">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          {/* Brand & Database Status */}
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-gradient-to-br from-zinc-800 to-zinc-900 border border-zinc-700/80 text-white flex items-center justify-center shadow-inner shrink-0 ring-1 ring-white/10">
-              <Database className="w-5 h-5 text-emerald-400" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between sm:justify-start gap-2 flex-wrap">
-                <h1 className="text-base sm:text-xl font-extrabold text-white tracking-tight truncate">
-                  Daily Sales Tracker
-                </h1>
-                <button
-                  type="button"
-                  id="btn-header-cloud-sync"
-                  onClick={handleHeaderSync}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-bold bg-emerald-950/80 hover:bg-emerald-900/90 text-emerald-300 border border-emerald-500/40 shadow-xs cursor-pointer transition-all whitespace-nowrap shrink-0"
-                  title="Synchronized in real-time across all devices via Cloud Firestore. Click to force instant sync."
-                >
-                  <span className={`w-2 h-2 rounded-full ${isHeaderSyncing ? 'bg-amber-400 animate-spin' : 'bg-emerald-400 animate-pulse'}`} />
-                  {isHeaderSyncing ? (
-                    <RefreshCw className="w-3 h-3 text-emerald-400 animate-spin" />
-                  ) : (
-                    <Cloud className="w-3 h-3 text-emerald-400" />
-                  )}
-                  <span>{syncLabel || (isHeaderSyncing ? 'Syncing...' : 'Cloud Synced')}</span>
-                </button>
+    <header className="bg-zinc-950 text-white border-b border-zinc-850 sticky top-0 z-30 shadow-sm" id="app-header">
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-4 lg:px-6 py-1.5">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5 lg:gap-2">
+          {/* Top Row on Mobile / Left Cluster on Desktop: Brand + Menu + Primary Sale CTA (mobile) */}
+          <div className="flex items-center justify-between lg:justify-start gap-2 min-w-0">
+            {/* Brand & Sync */}
+            <div className="flex items-center gap-1.5 min-w-0 shrink-0">
+              <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-zinc-800 to-zinc-900 border border-zinc-700/80 text-white flex items-center justify-center shrink-0">
+                <Database className="w-3.5 h-3.5 text-emerald-400" />
               </div>
-              <p className="hidden sm:block text-xs text-zinc-400 font-medium mt-0.5 truncate">
-                Multi-vendor sales ledger, trade-ins, store credit &amp; vendor portal
-              </p>
-            </div>
-          </div>
-
-          {/* Center: Responsive Tabs Dropdown Menu (Mobile & Desktop) */}
-          {onTabChange && (
-            <div className="relative w-full lg:w-auto" ref={tabMenuRef}>
+              <h1 className="text-sm font-extrabold text-white tracking-tight truncate">
+                Daily Sales
+              </h1>
               <button
                 type="button"
-                id="btn-tabs-dropdown"
-                aria-haspopup="listbox"
-                aria-expanded={isTabMenuOpen}
-                onClick={() => setIsTabMenuOpen((prev) => !prev)}
-                className="w-full lg:w-64 min-h-[42px] px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-700 hover:border-zinc-500 text-xs font-bold text-white flex items-center justify-between gap-2.5 shadow-inner transition-all cursor-pointer"
+                id="btn-header-cloud-sync"
+                onClick={handleHeaderSync}
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950/80 hover:bg-emerald-900/90 text-emerald-300 border border-emerald-500/40 cursor-pointer transition-all whitespace-nowrap shrink-0"
+                title="Synchronized in real-time across all devices via Cloud Firestore. Click to force instant sync."
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  {currentTabItem.icon}
-                  <span className="truncate font-extrabold text-sm lg:text-xs">{currentTabItem.label}</span>
-                  {currentTabItem.locked && (
-                    <Lock className="w-3 h-3 text-amber-400 shrink-0" />
-                  )}
-                  {currentTabItem.badge !== undefined && (
-                    <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded-md font-extrabold shrink-0 ${
-                        currentTabItem.badgeClass || 'bg-zinc-800 text-zinc-200'
-                      }`}
-                    >
-                      {currentTabItem.badge}
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0 text-zinc-400">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider hidden sm:inline">Menu</span>
+                <span className={`w-1.5 h-1.5 rounded-full ${isHeaderSyncing ? 'bg-amber-400 animate-spin' : 'bg-emerald-400 animate-pulse'}`} />
+                {isHeaderSyncing ? (
+                  <RefreshCw className="w-2.5 h-2.5 text-emerald-400 animate-spin" />
+                ) : (
+                  <Cloud className="w-2.5 h-2.5 text-emerald-400" />
+                )}
+                <span className={syncLabel ? 'inline' : 'hidden xl:inline'}>
+                  {syncLabel || (isHeaderSyncing ? 'Syncing...' : 'Synced')}
+                </span>
+              </button>
+            </div>
+
+            {/* Section Tabs Dropdown Menu */}
+            {onTabChange && (
+              <div className="relative flex-1 sm:flex-none lg:ml-1" ref={tabMenuRef}>
+                <button
+                  type="button"
+                  id="btn-tabs-dropdown"
+                  aria-haspopup="listbox"
+                  aria-expanded={isTabMenuOpen}
+                  onClick={() => setIsTabMenuOpen((prev) => !prev)}
+                  className="w-full sm:w-48 lg:w-44 xl:w-52 h-8 px-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-700 hover:border-zinc-500 text-xs font-bold text-white flex items-center justify-between gap-1.5 transition-all cursor-pointer"
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {currentTabItem.icon}
+                    <span className="truncate font-extrabold text-xs">{currentTabItem.label}</span>
+                    {currentTabItem.locked && (
+                      <Lock className="w-3 h-3 text-amber-400 shrink-0" />
+                    )}
+                    {currentTabItem.badge !== undefined && (
+                      <span
+                        className={`text-[10px] px-1 py-0 rounded font-extrabold shrink-0 ${
+                          currentTabItem.badgeClass || 'bg-zinc-800 text-zinc-200'
+                        }`}
+                      >
+                        {currentTabItem.badge}
+                      </span>
+                    )}
+                  </div>
                   <ChevronDown
-                    className={`w-4 h-4 text-zinc-300 transition-transform duration-150 ${
+                    className={`w-3.5 h-3.5 text-zinc-400 shrink-0 transition-transform duration-150 ${
                       isTabMenuOpen ? 'rotate-180' : ''
                     }`}
                   />
-                </div>
-              </button>
+                </button>
 
-              {isTabMenuOpen && (
-                <div
-                  id="menu-tabs-dropdown"
-                  role="listbox"
-                  aria-label="Select section"
-                  className="absolute left-0 right-0 lg:right-auto lg:w-72 top-full mt-2 z-50 bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl p-1.5 space-y-0.5 max-h-[75vh] overflow-y-auto animate-scale-up"
-                >
-                  {tabItems.map((tab) => {
-                    const isSelected = activeTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="option"
-                        aria-selected={isSelected}
-                        id={`nav-tab-${tab.id}`}
-                        onClick={() => {
-                          onTabChange(tab.id);
-                          setIsTabMenuOpen(false);
-                        }}
-                        className={`w-full min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer whitespace-nowrap ${
-                          isSelected
-                            ? 'bg-white text-zinc-950 font-black shadow-xs'
-                            : 'text-zinc-200 hover:text-white hover:bg-zinc-800/80'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className={isSelected ? 'brightness-90' : ''}>{tab.icon}</span>
-                          <span className="truncate">{tab.label}</span>
-                          {tab.locked && (
-                            <Lock
-                              className={`w-3 h-3 shrink-0 ${
-                                isSelected ? 'text-amber-600' : 'text-amber-400'
-                              }`}
-                            />
-                          )}
-                        </div>
+                {isTabMenuOpen && (
+                  <div
+                    id="menu-tabs-dropdown"
+                    role="listbox"
+                    aria-label="Select section"
+                    className="absolute right-0 lg:left-0 lg:right-auto w-64 sm:w-72 top-full mt-1.5 z-50 bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl p-1.5 space-y-0.5 max-h-[75vh] overflow-y-auto animate-scale-up"
+                  >
+                    {tabItems.map((tab) => {
+                      const isSelected = activeTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          id={`nav-tab-${tab.id}`}
+                          onClick={() => {
+                            onTabChange(tab.id);
+                            setIsTabMenuOpen(false);
+                          }}
+                          className={`w-full min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer whitespace-nowrap ${
+                            isSelected
+                              ? 'bg-white text-zinc-950 font-black shadow-xs'
+                              : 'text-zinc-200 hover:text-white hover:bg-zinc-800/80'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className={isSelected ? 'brightness-90' : ''}>{tab.icon}</span>
+                            <span className="truncate">{tab.label}</span>
+                            {tab.locked && (
+                              <Lock
+                                className={`w-3 h-3 shrink-0 ${
+                                  isSelected ? 'text-amber-600' : 'text-amber-400'
+                                }`}
+                              />
+                            )}
+                          </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {tab.badge !== undefined && (
-                            <span
-                              className={`text-[10px] px-1.5 py-0.5 rounded-md font-extrabold ${
-                                isSelected
-                                  ? 'bg-zinc-900 text-white'
-                                  : tab.badgeClass || 'bg-zinc-800 text-zinc-300'
-                              }`}
-                            >
-                              {tab.badge}
-                            </span>
-                          )}
-                          {isSelected && <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {tab.badge !== undefined && (
+                              <span
+                                className={`text-[10px] px-1.5 py-0.5 rounded-md font-extrabold ${
+                                  isSelected
+                                    ? 'bg-zinc-900 text-white'
+                                    : tab.badgeClass || 'bg-zinc-800 text-zinc-300'
+                                }`}
+                              >
+                                {tab.badge}
+                              </span>
+                            )}
+                            {isSelected && <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
-          {/* Date Selector & Quick Actions */}
-          <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center gap-2 w-full lg:w-auto">
-            <div className="flex items-center justify-between sm:justify-start bg-zinc-900 rounded-xl p-1 border border-zinc-800 shadow-inner w-full sm:w-auto min-w-0">
+            {/* Mobile-only compact Sale CTA right on top row */}
+            <button
+              type="button"
+              onClick={onOpenNewSale}
+              className="lg:hidden inline-flex items-center justify-center gap-1 px-2.5 h-8 text-[11px] font-black text-zinc-950 bg-emerald-400 hover:bg-emerald-300 rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0"
+              title="Jump to Record Sale"
+            >
+              <PlusCircle className="w-3.5 h-3.5 text-zinc-950 shrink-0" />
+              <span>Sale</span>
+            </button>
+          </div>
+
+          {/* Second Row on Mobile / Right Cluster on Desktop: Date + Compact Actions */}
+          <div className="flex items-center justify-between lg:justify-end gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {/* Compact Date Selector */}
+            <div className="flex items-center bg-zinc-900 rounded-lg p-0.5 border border-zinc-800 shrink-0">
               <button
                 type="button"
                 id="btn-select-today"
                 onClick={() => onDateChange(todayKey)}
-                className={`px-3 min-h-[36px] text-xs font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-2 h-7 text-[11px] font-bold rounded-md transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   isToday
-                    ? 'bg-white text-zinc-950 shadow-xs font-black'
+                    ? 'bg-white text-zinc-950 font-black'
                     : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
                 }`}
               >
                 Today
               </button>
 
-              <div className="flex items-center gap-1.5 px-2.5 border-l border-zinc-800 ml-1 min-w-0">
-                <Calendar className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+              <div className="flex items-center gap-1 px-1.5 border-l border-zinc-800 ml-0.5">
+                <Calendar className="w-3 h-3 text-zinc-400 shrink-0 hidden sm:block" />
                 <input
                   type="date"
                   id="date-picker-input"
@@ -371,24 +378,23 @@ export const Header: React.FC<HeaderProps> = ({
                   onChange={(e) => {
                     if (e.target.value) onDateChange(e.target.value);
                   }}
-                  className="text-xs font-bold text-white bg-transparent border-none focus:outline-none cursor-pointer [color-scheme:dark] min-w-0"
+                  className="text-[11px] font-bold text-white bg-transparent border-none focus:outline-none cursor-pointer [color-scheme:dark] w-auto sm:w-[108px]"
                 />
               </div>
             </div>
 
-            {/* Quick Actions Grid on Mobile / Inline Flex on Desktop */}
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
-              {/* Audio Unlock Warning / Prompt if device browser blocked audio */}
+            {/* Compact Action Buttons */}
+            <div className="flex items-center gap-1 shrink-0">
               {!isAudioActive && soundEnabled && (
                 <button
                   type="button"
                   id="btn-activate-audio-header"
                   onClick={unlockAudio}
-                  className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] text-xs font-black rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/50 hover:bg-amber-500/30 transition animate-pulse cursor-pointer shadow-xs whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1 px-2 h-8 text-[11px] font-black rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/50 hover:bg-amber-500/30 transition animate-pulse cursor-pointer whitespace-nowrap"
                   title="Browser requires 1 tap to allow sound on this device. Click to activate!"
                 >
-                  <Volume2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span>Tap to Enable Sound</span>
+                  <Volume2 className="w-3 h-3 text-amber-400 shrink-0" />
+                  <span>Enable Sound</span>
                 </button>
               )}
 
@@ -397,47 +403,42 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 id="btn-header-sound-toggle"
                 onClick={toggleSound}
-                className={`inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] text-xs font-bold rounded-xl border transition-all cursor-pointer shadow-xs whitespace-nowrap ${
+                className={`inline-flex items-center justify-center gap-1 px-2 h-8 text-[11px] font-bold rounded-lg border transition-all cursor-pointer whitespace-nowrap ${
                   soundEnabled
                     ? 'bg-zinc-900 border-emerald-500/50 text-emerald-300 hover:bg-zinc-800'
-                    : 'bg-zinc-900 border-zinc-750 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
+                    : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
                 }`}
                 title={soundEnabled ? 'Checkout sound is ON (click to mute)' : 'Checkout sound is OFF (click to turn on)'}
                 aria-label="Toggle checkout chime sound"
               >
                 {soundEnabled ? (
-                  <>
-                    <Volume2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span>Sound: ON</span>
-                  </>
+                  <Volume2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 ) : (
-                  <>
-                    <VolumeX className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                    <span>Sound: OFF</span>
-                  </>
+                  <VolumeX className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                 )}
+                <span className="hidden xl:inline">{soundEnabled ? 'ON' : 'OFF'}</span>
               </button>
 
-              {/* Test Sound Buttons */}
+              {/* Compact Test Sound Buttons */}
               {soundEnabled && isAudioActive && (
                 <>
                   <button
                     type="button"
                     id="btn-test-sound-header"
                     onClick={testMarioSound}
-                    className="inline-flex items-center justify-center gap-1 px-2.5 min-h-[40px] text-xs font-bold rounded-xl border border-zinc-800 bg-zinc-900/90 text-zinc-300 hover:text-white hover:bg-zinc-800 transition cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center justify-center px-2 h-8 text-xs font-bold rounded-lg border border-zinc-800 bg-zinc-900/90 text-zinc-300 hover:text-white hover:bg-zinc-800 transition cursor-pointer whitespace-nowrap"
                     title="Test Mario Coin sound effect on this device"
                   >
-                    <span>Test 🪙</span>
+                    🪙
                   </button>
                   <button
                     type="button"
                     id="btn-test-fanfare-header"
                     onClick={testFanfareSound}
-                    className="inline-flex items-center justify-center gap-1 px-2.5 min-h-[40px] text-xs font-bold rounded-xl border border-amber-500/40 bg-amber-950/50 text-amber-300 hover:text-amber-200 hover:bg-amber-900/60 transition cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center justify-center px-2 h-8 text-xs font-bold rounded-lg border border-amber-500/40 bg-amber-950/50 text-amber-300 hover:text-amber-200 hover:bg-amber-900/60 transition cursor-pointer whitespace-nowrap"
                     title="Test escalating £100+ / £250+ / £500+ / £1,000+ Nuclear / £1,500+ Cash Tsunami celebrations"
                   >
-                    <span>Test 🎉</span>
+                    🎉
                   </button>
                 </>
               )}
@@ -447,11 +448,11 @@ export const Header: React.FC<HeaderProps> = ({
                   type="button"
                   id="btn-header-operator-switch"
                   onClick={onOpenOperatorModal}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] text-xs font-bold text-sky-200 bg-zinc-900 border border-sky-500/40 hover:border-sky-400 rounded-xl hover:bg-zinc-800 transition-all cursor-pointer shadow-xs whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1 px-2 h-8 text-[11px] font-bold text-sky-200 bg-zinc-900 border border-sky-500/40 hover:border-sky-400 rounded-lg hover:bg-zinc-800 transition-all cursor-pointer whitespace-nowrap"
                   title="Switch counter operator on this device (who rang up the sale)"
                 >
                   <UserCheck className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                  <span>Till: {operatorName || 'Set User'}</span>
+                  <span className="max-w-[72px] truncate">{operatorName || 'Till'}</span>
                 </button>
               )}
 
@@ -460,12 +461,11 @@ export const Header: React.FC<HeaderProps> = ({
                   type="button"
                   id="btn-header-lock-sales"
                   onClick={lock}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] text-xs font-bold text-amber-300 bg-zinc-900 border border-zinc-750 hover:border-amber-500/60 rounded-xl hover:bg-zinc-800 transition-all cursor-pointer shadow-xs whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1 px-2 h-8 text-[11px] font-bold text-amber-300 bg-zinc-900 border border-zinc-800 hover:border-amber-500/60 rounded-lg hover:bg-zinc-800 transition-all cursor-pointer whitespace-nowrap"
                   title="Lock screen and return to clerk register terminal"
                 >
                   <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="sm:hidden">Lock</span>
-                  <span className="hidden sm:inline">Lock Screen</span>
+                  <span className="hidden sm:inline">Lock</span>
                 </button>
               )}
 
@@ -474,21 +474,20 @@ export const Header: React.FC<HeaderProps> = ({
                 id="btn-export-csv"
                 onClick={onExportCsv}
                 disabled={totalSalesCount === 0}
-                className="inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] text-xs font-bold text-zinc-200 bg-zinc-900 border border-zinc-750 rounded-xl hover:bg-zinc-800 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer shadow-xs whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1 px-2 h-8 text-[11px] font-bold text-zinc-200 bg-zinc-900 border border-zinc-800 rounded-lg hover:bg-zinc-800 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer whitespace-nowrap"
                 title="Download day sales as CSV"
               >
                 <Download className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                <span className="sm:hidden">CSV</span>
-                <span className="hidden sm:inline">Export CSV</span>
+                <span className="hidden xl:inline">CSV</span>
               </button>
 
               <button
                 type="button"
                 id="btn-header-new-sale"
                 onClick={onOpenNewSale}
-                className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-2 px-4 min-h-[42px] text-xs font-black text-zinc-950 bg-emerald-400 hover:bg-emerald-300 active:scale-98 rounded-xl shadow-md shadow-emerald-950/40 transition-all cursor-pointer whitespace-nowrap"
+                className="hidden lg:inline-flex items-center justify-center gap-1.5 px-3 h-8 text-xs font-black text-zinc-950 bg-emerald-400 hover:bg-emerald-300 active:scale-98 rounded-lg shadow-sm transition-all cursor-pointer whitespace-nowrap"
               >
-                <PlusCircle className="w-4 h-4 text-zinc-950 shrink-0" />
+                <PlusCircle className="w-3.5 h-3.5 text-zinc-950 shrink-0" />
                 <span>Record Sale</span>
               </button>
             </div>
