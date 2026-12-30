@@ -809,7 +809,7 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
                         onClick={() => handleSelectVendor(vendor)}
                         style={box.style}
                         title={vendor}
-                        className={`relative min-w-0 min-h-[48px] px-2.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 text-center leading-tight transition-all cursor-pointer ${box.className}`}
+                        className={`relative min-w-0 min-h-[48px] px-2.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-black uppercase tracking-wide flex items-center justify-center gap-1.5 text-center leading-tight transition-all cursor-pointer ${box.className}`}
                       >
                         {isSelected && (
                           <span
@@ -818,7 +818,7 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
                             <Check className="w-2.5 h-2.5 stroke-[3.5]" />
                           </span>
                         )}
-                        <span className="line-clamp-2 break-words">{vendor}</span>
+                        <span className="line-clamp-2 break-words uppercase">{vendor}</span>
                       </button>
                     );
                   })
@@ -1339,7 +1339,7 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
                         }}
                         style={box.style}
                         title={vendor}
-                        className={`relative min-w-0 min-h-[48px] px-2.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 text-center leading-tight transition-all cursor-pointer ${box.className}`}
+                        className={`relative min-w-0 min-h-[48px] px-2.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-black uppercase tracking-wide flex items-center justify-center gap-1.5 text-center leading-tight transition-all cursor-pointer ${box.className}`}
                       >
                         {isSelected && (
                           <span
@@ -1348,7 +1348,7 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
                             <Check className="w-2.5 h-2.5 stroke-[3.5]" />
                           </span>
                         )}
-                        <span className="line-clamp-2 break-words">{vendor}</span>
+                        <span className="line-clamp-2 break-words uppercase">{vendor}</span>
                       </button>
                     );
                   })

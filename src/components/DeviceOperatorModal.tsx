@@ -115,7 +115,7 @@ export const DeviceOperatorModal: React.FC<DeviceOperatorModalProps> = ({
                   onClick={() => handleChoose(vendor)}
                   style={box.style}
                   title={vendor}
-                  className={`min-h-[48px] px-3 py-2 rounded-2xl border-2 text-center flex items-center justify-center gap-1.5 font-extrabold transition-all cursor-pointer leading-tight ${box.className}`}
+                  className={`min-h-[48px] px-3 py-2 rounded-2xl border-2 text-center flex items-center justify-center gap-1.5 font-extrabold uppercase tracking-wide transition-all cursor-pointer leading-tight ${box.className}`}
                 >
                   {isSelected && (
                     <span
@@ -124,7 +124,7 @@ export const DeviceOperatorModal: React.FC<DeviceOperatorModalProps> = ({
                       <Check className="w-2.5 h-2.5 stroke-[3.5]" />
                     </span>
                   )}
-                  <span className="text-xs sm:text-sm line-clamp-2 break-words">{vendor}</span>
+                  <span className="text-xs sm:text-sm line-clamp-2 break-words uppercase">{vendor}</span>
                 </button>
               );
             })}

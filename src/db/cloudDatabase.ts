@@ -84,8 +84,8 @@ export const DEFAULT_PRELOADED_VENDORS = [
   'Issac',
   'Kieron',
   'Mitch',
-  'Newtons Accessories and corner',
-  'Newtons cards',
+  'Newtons Other',
+  'Newtons Singles',
   'Ollie',
   'Pete',
   'Roy',
@@ -100,9 +100,11 @@ export const DEFAULT_VENDOR_COLORS: Record<string, string> = {
   Isaac: '#d4af37', // Gold alias
   Kieron: '#facc15', // Yellow
   Mitch: '#ec4899', // Pink
-  'Newtons cards': '#09090b', // Black
+  'Newtons Singles': '#09090b', // Black
+  'Newtons cards': '#09090b', // Black legacy alias
   Newtons: '#09090b', // Black alias
-  'Newtons Accessories and corner': 'rainbow', // Rainbow
+  'Newtons Other': 'rainbow', // Rainbow
+  'Newtons Accessories and corner': 'rainbow', // Rainbow legacy alias
   Ollie: '#ffffff', // White
   Pete: '#2563eb', // Blue
   Roy: '#16a34a', // Green
@@ -117,9 +119,12 @@ const REQUESTED_VENDOR_COLOR_OVERRIDES: Record<string, string> = {
   isaac: '#d4af37',
   kieron: '#facc15',
   mitch: '#ec4899',
+  'newtons singles': '#09090b',
   'newtons cards': '#09090b',
   newtons: '#09090b',
+  'newtons other': 'rainbow',
   'newtons accessories and corner': 'rainbow',
+  'newtons accessories and corners': 'rainbow',
   ollie: '#ffffff',
   pete: '#2563eb',
   roy: '#16a34a',
@@ -128,9 +133,16 @@ const REQUESTED_VENDOR_COLOR_OVERRIDES: Record<string, string> = {
 };
 
 const REQUESTED_ADDED_VENDORS: { name: string; color: string }[] = [
-  { name: 'Newtons Accessories and corner', color: 'rainbow' },
+  { name: 'Newtons Singles', color: '#09090b' },
+  { name: 'Newtons Other', color: 'rainbow' },
   { name: 'Fabio', color: '#6b7280' },
 ];
+
+const REQUESTED_VENDOR_RENAMES_V3: Record<string, { newName: string; color: string }> = {
+  'newtons cards': { newName: 'Newtons Singles', color: '#09090b' },
+  'newtons accessories and corner': { newName: 'Newtons Other', color: 'rainbow' },
+  'newtons accessories and corners': { newName: 'Newtons Other', color: 'rainbow' },
+};
 
 export const PRESET_VENDOR_PALETTE = [
   { name: 'Orange', hex: '#f97316' },
@@ -150,6 +162,7 @@ export const PRESET_VENDOR_PALETTE = [
 ];
 
 const STORAGE_VENDOR_PALETTE_V2_FLAG = 'daily_sales_tracker_vendor_palette_v2_saved';
+const STORAGE_VENDOR_RENAME_V3_FLAG = 'daily_sales_tracker_vendor_rename_v3_saved';
 const STORAGE_SALES_KEY = 'daily_sales_tracker_real_sales_v6';
 const STORAGE_TRADES_KEY = 'daily_sales_tracker_real_trades_v6';
 const STORAGE_SALESMEN_KEY = 'daily_sales_tracker_real_salesmen_v6';
@@ -345,6 +358,7 @@ class CloudSalesDatabase {
   private removedVendors: Set<string> = new Set(['kerion']);
   private hasEnsuredPreloadedConnor: boolean = false;
   private hasSyncedRequestedVendorPaletteV2: boolean = false;
+  private hasSyncedRequestedVendorRenameV3: boolean = false;
   private listeners: Set<() => void> = new Set();
   public isCloudConnected: boolean = false;
   public lastSyncTimestamp: number = Date.now();
@@ -434,6 +448,22 @@ class CloudSalesDatabase {
           this.vendorColors.set(added.name, added.color);
         }
         this.salesmenList.sort();
+      }
+
+      // Apply requested Newtons renames locally before initial Firestore sync
+      if (!localStorage.getItem(STORAGE_VENDOR_RENAME_V3_FLAG)) {
+        const renamedList: string[] = [];
+        for (const vendor of this.salesmenList) {
+          const rename = REQUESTED_VENDOR_RENAMES_V3[vendor.trim().toLowerCase()];
+          if (rename) {
+            this.vendorColors.delete(vendor);
+            this.vendorColors.set(rename.newName, rename.color);
+            renamedList.push(rename.newName);
+          } else {
+            renamedList.push(vendor);
+          }
+        }
+        this.salesmenList = Array.from(new Set(renamedList)).sort();
       }
 
       const storedSales = localStorage.getItem(STORAGE_SALES_KEY);
@@ -824,6 +854,94 @@ class CloudSalesDatabase {
             if (writes.length > 0) {
               Promise.all(writes).catch((e) =>
                 console.warn('Could not finish syncing vendor palette to Firestore:', e)
+              );
+            }
+          }
+
+          // One-time idempotent rename of Newtons cards -> Newtons Singles & Newtons Accessories and corner -> Newtons Other
+          const needsRenameSync =
+            !this.hasSyncedRequestedVendorRenameV3 &&
+            !localStorage.getItem(STORAGE_VENDOR_RENAME_V3_FLAG);
+
+          if (needsRenameSync) {
+            this.hasSyncedRequestedVendorRenameV3 = true;
+            try {
+              localStorage.setItem(STORAGE_VENDOR_RENAME_V3_FLAG, '1');
+            } catch {
+              // ignore storage error
+            }
+
+            const renameWrites: Promise<void>[] = [];
+            const existingTargetNames = new Set(
+              remoteNames.map((n) => n.trim().toLowerCase())
+            );
+
+            snapshot.forEach((docSnap) => {
+              const data = docSnap.data();
+              const cleanName = typeof data.name === 'string' ? data.name.trim() : '';
+              if (!cleanName) return;
+              const lower = cleanName.toLowerCase();
+              const rename = REQUESTED_VENDOR_RENAMES_V3[lower];
+              if (rename) {
+                const idx = remoteNames.findIndex((n) => n.trim().toLowerCase() === lower);
+                if (idx !== -1) {
+                  remoteNames.splice(idx, 1);
+                }
+                this.vendorColors.delete(cleanName);
+                this.vendorColors.set(rename.newName, rename.color);
+
+                if (existingTargetNames.has(rename.newName.toLowerCase())) {
+                  // Target already exists; remove old legacy doc to prevent duplicates
+                  renameWrites.push(deleteDoc(docSnap.ref));
+                } else {
+                  existingTargetNames.add(rename.newName.toLowerCase());
+                  remoteNames.push(rename.newName);
+                  renameWrites.push(
+                    updateDoc(docSnap.ref, {
+                      name: rename.newName,
+                      color: rename.color,
+                    })
+                  );
+                }
+              } else if (lower === 'newtons singles' && data.color !== '#09090b') {
+                this.vendorColors.set(cleanName, '#09090b');
+                renameWrites.push(updateDoc(docSnap.ref, { color: '#09090b' }));
+              } else if (lower === 'newtons other' && data.color !== 'rainbow') {
+                this.vendorColors.set(cleanName, 'rainbow');
+                renameWrites.push(updateDoc(docSnap.ref, { color: 'rainbow' }));
+              }
+            });
+
+            // Ensure both Newtons Singles and Newtons Other exist if missing
+            for (const ensured of [
+              { name: 'Newtons Singles', color: '#09090b' },
+              { name: 'Newtons Other', color: 'rainbow' },
+            ]) {
+              if (
+                !this.removedVendors.has(ensured.name.toLowerCase()) &&
+                !existingTargetNames.has(ensured.name.toLowerCase())
+              ) {
+                existingTargetNames.add(ensured.name.toLowerCase());
+                remoteNames.push(ensured.name);
+                this.vendorColors.set(ensured.name, ensured.color);
+                const docId = ensured.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+                renameWrites.push(
+                  setDoc(
+                    doc(db, 'salesmen', docId),
+                    {
+                      name: ensured.name,
+                      color: ensured.color,
+                      createdAt: Date.now(),
+                    },
+                    { merge: true }
+                  )
+                );
+              }
+            }
+
+            if (renameWrites.length > 0) {
+              Promise.all(renameWrites).catch((e) =>
+                console.warn('Could not finish syncing Newtons vendor renames to Firestore:', e)
               );
             }
           }

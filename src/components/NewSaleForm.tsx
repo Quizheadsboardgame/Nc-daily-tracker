@@ -210,6 +210,8 @@ export const NewSaleForm: React.FC<NewSaleFormProps> = ({
       return found || '';
     }
     if (target === 'Newtons') {
+      const otherFound = knownVendors.find((v) => v.toLowerCase() === 'newtons other');
+      if (otherFound) return otherFound;
       const found = knownVendors.find((v) => v.toLowerCase().startsWith('newton'));
       return found || '';
     }
@@ -893,7 +895,7 @@ export const NewSaleForm: React.FC<NewSaleFormProps> = ({
                         onClick={() => handleSelectVendor(vendor, true)}
                         style={box.style}
                         title={vendor}
-                        className={`relative min-w-0 min-h-[42px] px-2.5 py-2 rounded-xl border-2 text-xs font-extrabold flex items-center justify-center gap-1.5 text-center leading-tight transition-all cursor-pointer ${box.className}`}
+                        className={`relative min-w-0 min-h-[42px] px-2.5 py-2 rounded-xl border-2 text-xs font-extrabold uppercase tracking-wide flex items-center justify-center gap-1.5 text-center leading-tight transition-all cursor-pointer ${box.className}`}
                       >
                         {isSelected && (
                           <span
@@ -902,7 +904,7 @@ export const NewSaleForm: React.FC<NewSaleFormProps> = ({
                             <Check className="w-2.5 h-2.5 stroke-[3.5]" />
                           </span>
                         )}
-                        <span className="line-clamp-2 break-words">{vendor}</span>
+                        <span className="line-clamp-2 break-words uppercase">{vendor}</span>
                       </button>
                     );
                   })
