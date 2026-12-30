@@ -153,5 +153,22 @@
   }
 }
 
-
-
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #printable-customer-receipt,
+  #printable-customer-receipt * {
+    visibility: visible;
+  }
+  #printable-customer-receipt {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto;
+    border: none !important;
+    box-shadow: none !important;
+  }
+}

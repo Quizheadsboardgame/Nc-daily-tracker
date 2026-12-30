@@ -23,6 +23,7 @@ import {
   Building2,
   EyeOff,
   Check,
+  Receipt,
 } from 'lucide-react';
 import { PaymentMethod, TradeType, BasketItemInput, SplitPaymentBreakdown } from '../types';
 import {
@@ -37,6 +38,13 @@ import { PasscodeModal } from './PasscodeModal';
 import { VendorDayCheck } from './VendorDayCheck';
 import { playSaleBeep, useCheckoutSound, useAudioUnlockStatus, testMarioSound } from '../utils/sound';
 import { getVendorBoxPresentation, getVendorSwatchStyle } from '../utils/vendorColors';
+import { getDeviceOperator } from '../utils/deviceOperator';
+import { CustomerReceiptModal } from './CustomerReceiptModal';
+import {
+  CustomerReceiptData,
+  formatPaymentMethodLabel,
+  generateReceiptRef,
+} from '../utils/receiptGenerator';
 
 interface LockedRegisterScreenProps {
   onSaleRecorded?: () => void;
@@ -105,6 +113,8 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
     value: number;
     tradeType: TradeType;
   } | null>(null);
+  const [lastReceipt, setLastReceipt] = useState<CustomerReceiptData | null>(null);
+  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
 
   // Form input refs
   const itemInputRef = useRef<HTMLInputElement>(null);
@@ -402,6 +412,33 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
           ? 'TRADE OUT'
           : 'ONLINE';
 
+      const receiptTimestamp = Date.now();
+      const paymentParts = (['cash', 'card', 'online', 'traded_out'] as PaymentMethod[])
+        .filter((m) => (payments[m] || 0) > 0)
+        .map((m) => `${formatPaymentMethodLabel(m)} ${formatCurrency(payments[m] || 0)}`);
+      const receiptPaymentLabel =
+        paymentParts.length > 1
+          ? paymentParts.join(' + ')
+          : formatPaymentMethodLabel(paymentMode === 'split' ? 'card' : paymentMode);
+
+      setLastReceipt({
+        receiptNumber: generateReceiptRef(itemsToCheckout[0]?.id || 'pos', receiptTimestamp),
+        timestamp: receiptTimestamp,
+        dateKey: currentDateKey,
+        items: itemsToCheckout.map((i) => ({
+          description: i.itemDescription,
+          vendorName: i.salesmanName,
+          amount: i.amount,
+        })),
+        subtotal: totalVal,
+        discountAmount: 0,
+        storeCreditUsed: 0,
+        giftCardUsed: 0,
+        totalPaid: totalVal,
+        paymentLabel: receiptPaymentLabel,
+        operatorName: getDeviceOperator() || undefined,
+      });
+
       setSuccessNotice({
         vendor: uniqueVendors.join(' & '),
         item:
@@ -428,7 +465,7 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
 
       setTimeout(() => {
         setSuccessNotice(null);
-      }, 5000);
+      }, 7000);
 
       setTimeout(() => {
         if (isConnorVendor(selectedVendor)) {
@@ -698,9 +735,22 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
                 {formatCurrency(successNotice.amount)}
               </span>
             </div>
-            <p className="text-xs text-emerald-200/80 font-medium">
-              Vendor credited: <strong className="text-white">{successNotice.vendor}</strong> • Ready for next sale.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <p className="text-xs text-emerald-200/80 font-medium">
+                Vendor credited: <strong className="text-white">{successNotice.vendor}</strong> • Ready for next sale.
+              </p>
+              {lastReceipt && (
+                <button
+                  type="button"
+                  id="btn-pos-send-receipt-toast"
+                  onClick={() => setIsReceiptModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-zinc-950 text-xs font-black shadow-sm transition-colors cursor-pointer"
+                >
+                  <Receipt className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Send Receipt (WhatsApp / Text)</span>
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -754,14 +804,27 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
                 <label className="block text-xs font-bold uppercase tracking-wider text-zinc-300">
                   Vendor <span className="text-emerald-400">*</span>
                 </label>
-                <button
-                  type="button"
-                  onClick={() => setIsAddingVendor(true)}
-                  className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add New Vendor</span>
-                </button>
+                <div className="flex items-center gap-2.5">
+                  {lastReceipt && (
+                    <button
+                      type="button"
+                      id="btn-pos-last-receipt"
+                      onClick={() => setIsReceiptModalOpen(true)}
+                      className="text-xs font-extrabold text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <Receipt className="w-3.5 h-3.5" />
+                      <span>Last Receipt</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsAddingVendor(true)}
+                    className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add New Vendor</span>
+                  </button>
+                </div>
               </div>
 
               {/* Full Grid of All Vendors */}
@@ -1685,6 +1748,13 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
         onClose={() => setIsPasscodeModalOpen(false)}
         title="Manager Sign In"
         subtitle="Enter authorization code to unlock the full app experience."
+      />
+
+      {/* Branded Customer Receipt Modal */}
+      <CustomerReceiptModal
+        isOpen={isReceiptModalOpen}
+        receipt={lastReceipt}
+        onClose={() => setIsReceiptModalOpen(false)}
       />
     </div>
   );

@@ -20,10 +20,13 @@ import {
   ShoppingBag,
   Store,
   UserCheck,
+  Receipt,
 } from 'lucide-react';
 import { SaleRecord, PaymentMethod } from '../types';
 import { cloudDb, formatCurrency, getLocalDateKey } from '../db/cloudDatabase';
 import { VendorDropdown } from './VendorDropdown';
+import { CustomerReceiptModal } from './CustomerReceiptModal';
+import { buildReceiptFromSale, CustomerReceiptData } from '../utils/receiptGenerator';
 
 interface SalesSearchTabProps {
   knownVendors: string[];
@@ -55,9 +58,10 @@ export const SalesSearchTab: React.FC<SalesSearchTabProps> = ({
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>('all');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
 
-  // Deletion state
+  // Deletion & receipt modal state
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [notification, setNotification] = useState<string | null>(null);
+  const [activeReceipt, setActiveReceipt] = useState<CustomerReceiptData | null>(null);
 
   // Subscribe to real-time changes
   useEffect(() => {
@@ -749,6 +753,14 @@ export const SalesSearchTab: React.FC<SalesSearchTabProps> = ({
                           <div className="flex items-center justify-center gap-1.5">
                             <button
                               type="button"
+                              onClick={() => setActiveReceipt(buildReceiptFromSale(sale, allSales))}
+                              title="Customer Receipt (WhatsApp / SMS)"
+                              className="p-1.5 rounded-lg text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 transition cursor-pointer"
+                            >
+                              <Receipt className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => onEditSale(sale)}
                               title="Edit Sale"
                               className="p-1.5 rounded-lg text-zinc-500 hover:text-blue-600 hover:bg-blue-50 transition cursor-pointer"
@@ -853,6 +865,14 @@ export const SalesSearchTab: React.FC<SalesSearchTabProps> = ({
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
+                          onClick={() => setActiveReceipt(buildReceiptFromSale(sale, allSales))}
+                          className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer flex items-center gap-1"
+                        >
+                          <Receipt className="w-3.5 h-3.5" />
+                          <span>Receipt</span>
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => onEditSale(sale)}
                           className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 cursor-pointer flex items-center gap-1"
                         >
@@ -909,6 +929,12 @@ export const SalesSearchTab: React.FC<SalesSearchTabProps> = ({
           </div>
         </div>
       )}
+
+      <CustomerReceiptModal
+        isOpen={Boolean(activeReceipt)}
+        receipt={activeReceipt}
+        onClose={() => setActiveReceipt(null)}
+      />
     </div>
   );
 };

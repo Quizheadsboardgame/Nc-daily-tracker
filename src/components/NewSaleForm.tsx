@@ -17,11 +17,19 @@ import {
   Percent,
   ChevronDown,
   Check,
+  Receipt,
 } from 'lucide-react';
 import { PaymentMethod, BasketItemInput, SplitPaymentBreakdown, StoreCreditCustomer, GiftCardRecord } from '../types';
 import { cloudDb, formatCurrency, isConnorVendor, isValidFourDigitItemNumber } from '../db/cloudDatabase';
 import { useCheckoutSound } from '../utils/sound';
 import { getVendorBoxPresentation } from '../utils/vendorColors';
+import { getDeviceOperator } from '../utils/deviceOperator';
+import { CustomerReceiptModal } from './CustomerReceiptModal';
+import {
+  CustomerReceiptData,
+  formatPaymentMethodLabel,
+  generateReceiptRef,
+} from '../utils/receiptGenerator';
 import { StoreCreditCheckoutPicker } from './StoreCreditCheckoutPicker';
 import { GiftCardCheckoutPicker } from './GiftCardCheckoutPicker';
 import {
@@ -115,6 +123,8 @@ export const NewSaleForm: React.FC<NewSaleFormProps> = ({
 
   const [showSuccessBadge, setShowSuccessBadge] = useState(false);
   const [lastRecordedInfo, setLastRecordedInfo] = useState('');
+  const [lastReceipt, setLastReceipt] = useState<CustomerReceiptData | null>(null);
+  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
   // Inline Quick Add Vendor State
@@ -647,11 +657,43 @@ export const NewSaleForm: React.FC<NewSaleFormProps> = ({
           ? `Basket (${itemsToCheckout.length} items)`
           : `${itemsToCheckout[0].salesmanName} • ${itemsToCheckout[0].itemDescription}`;
 
+      const receiptTimestamp = Date.now();
+      const paymentParts = (['cash', 'card', 'online', 'traded_out'] as PaymentMethod[])
+        .filter((m) => (payments[m] || 0) > 0)
+        .map((m) => `${formatPaymentMethodLabel(m)} ${formatCurrency(payments[m] || 0)}`);
+      const receiptPaymentLabel =
+        paymentParts.length > 1
+          ? paymentParts.join(' + ')
+          : formatPaymentMethodLabel(paymentMode === 'split' ? 'card' : paymentMode);
+
+      const rawSubtotalVal = Math.round(itemsToCheckout.reduce((s, i) => s + i.amount, 0) * 100) / 100;
+      setLastReceipt({
+        receiptNumber: generateReceiptRef(itemsToCheckout[0]?.id || 'sale', receiptTimestamp),
+        timestamp: receiptTimestamp,
+        dateKey: currentDateKey,
+        items: itemsToCheckout.map((i) => ({
+          description: i.itemDescription,
+          vendorName: i.salesmanName,
+          amount: i.amount,
+        })),
+        subtotal: discountPayload ? discountPayload.originalSubtotal : rawSubtotalVal,
+        discountAmount: discountPayload ? discountPayload.amount : 0,
+        discountLabel: discountPayload?.label,
+        storeCreditUsed: storeCreditPayload ? storeCreditPayload.amount : 0,
+        storeCreditCustomerName: storeCreditSelection?.customer.name,
+        giftCardUsed: giftCardPayload ? giftCardPayload.amount : 0,
+        giftCardBarcode: giftCardSelection?.card.barcode,
+        totalPaid: totalVal,
+        paymentLabel: receiptPaymentLabel,
+        operatorName: getDeviceOperator() || undefined,
+        notes: notes.trim() || undefined,
+      });
+
       setLastRecordedInfo(`${itemSummaryText} • £${totalVal.toFixed(2)} (${methodSummary})`);
       setShowSuccessBadge(true);
       setTimeout(() => {
         setShowSuccessBadge(false);
-      }, 3500);
+      }, 6000);
 
       // Reset form & basket (keep 4-digit prompt if Connor remains selected; otherwise default back to Miscellaneous)
       setBasketItems([]);
@@ -749,6 +791,19 @@ export const NewSaleForm: React.FC<NewSaleFormProps> = ({
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+          {lastReceipt && (
+            <button
+              type="button"
+              id="btn-form-open-last-receipt"
+              onClick={() => setIsReceiptModalOpen(true)}
+              className="text-xs font-extrabold text-emerald-900 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+              title="Send WhatsApp or SMS receipt for the last sale"
+            >
+              <Receipt className="w-3.5 h-3.5 text-emerald-700" />
+              <span>{showSuccessBadge ? 'Send Receipt' : 'Last Receipt'}</span>
+            </button>
+          )}
+
           {handleOpenManageVendors && (
             <button
               type="button"
@@ -1533,6 +1588,12 @@ export const NewSaleForm: React.FC<NewSaleFormProps> = ({
           </div>
         </div>
       </form>
+
+      <CustomerReceiptModal
+        isOpen={isReceiptModalOpen}
+        receipt={lastReceipt}
+        onClose={() => setIsReceiptModalOpen(false)}
+      />
     </div>
   );
 };

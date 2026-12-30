@@ -13,11 +13,14 @@ import {
   Gift,
   UserCheck,
   Tag,
+  Receipt,
 } from 'lucide-react';
 import { SaleRecord, PaymentMethod } from '../types';
 import { formatCurrency, cloudDb } from '../db/cloudDatabase';
 import { VendorDropdown } from './VendorDropdown';
 import { getVendorSwatchStyle } from '../utils/vendorColors';
+import { CustomerReceiptModal } from './CustomerReceiptModal';
+import { buildReceiptFromSale, CustomerReceiptData } from '../utils/receiptGenerator';
 
 interface SalesListProps {
   sales: SaleRecord[];
@@ -53,6 +56,7 @@ export const SalesList: React.FC<SalesListProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low'>('newest');
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [activeReceipt, setActiveReceipt] = useState<CustomerReceiptData | null>(null);
 
   // Filter and sort sales
   const filteredSales = useMemo(() => {
@@ -384,6 +388,16 @@ export const SalesList: React.FC<SalesListProps> = ({
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
+                        onClick={() => setActiveReceipt(buildReceiptFromSale(sale, sales))}
+                        className="min-h-[36px] px-2.5 py-1.5 rounded-lg text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                        title="Send WhatsApp / SMS receipt"
+                      >
+                        <Receipt className="w-3.5 h-3.5" />
+                        <span>Receipt</span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => onEditSale(sale)}
                         className="min-h-[36px] px-2.5 py-1.5 rounded-lg text-zinc-700 bg-zinc-100 hover:text-zinc-900 hover:bg-zinc-200 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                       >
@@ -566,6 +580,15 @@ export const SalesList: React.FC<SalesListProps> = ({
                       <div className="flex items-center justify-end gap-1">
                         <button
                           type="button"
+                          onClick={() => setActiveReceipt(buildReceiptFromSale(sale, sales))}
+                          className="p-1.5 rounded-md text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 transition-colors cursor-pointer"
+                          title="Customer Receipt (WhatsApp / SMS)"
+                        >
+                          <Receipt className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => onEditSale(sale)}
                           className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors cursor-pointer"
                           title="Edit transaction"
@@ -613,6 +636,12 @@ export const SalesList: React.FC<SalesListProps> = ({
         </div>
       </>
       )}
+
+      <CustomerReceiptModal
+        isOpen={Boolean(activeReceipt)}
+        receipt={activeReceipt}
+        onClose={() => setActiveReceipt(null)}
+      />
     </div>
   );
 };
