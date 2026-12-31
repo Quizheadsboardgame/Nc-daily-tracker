@@ -571,9 +571,11 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
         <div className="max-w-6xl mx-auto px-2.5 sm:px-4 py-1.5 flex items-center justify-between gap-2">
           {/* Brand & Locked Badge */}
           <div className="flex items-center gap-2 min-w-0">
-            <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-emerald-500/35 to-teal-500/25 border border-emerald-400/70 text-white flex items-center justify-center shrink-0">
-              <Database className="w-3.5 h-3.5 text-emerald-300" />
-            </div>
+            <img
+              src="/pwa-192x192.png"
+              alt="Daily Sales"
+              className="h-7 w-7 rounded-lg object-cover border border-zinc-700/80 shrink-0"
+            />
             <div className="flex items-center gap-1.5 min-w-0">
               <h1 className="text-sm font-black tracking-tight text-white truncate">
                 Daily Sales

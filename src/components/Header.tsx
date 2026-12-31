@@ -222,9 +222,11 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="flex items-center justify-between lg:justify-start gap-2 min-w-0">
             {/* Brand & Sync */}
             <div className="flex items-center gap-1.5 min-w-0 shrink-0">
-              <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-zinc-800 to-zinc-900 border border-zinc-700/80 text-white flex items-center justify-center shrink-0">
-                <Database className="w-3.5 h-3.5 text-emerald-400" />
-              </div>
+              <img
+                src="/pwa-192x192.png"
+                alt="Daily Sales"
+                className="h-7 w-7 rounded-lg object-cover border border-zinc-700/80 shrink-0"
+              />
               <h1 className="text-sm font-extrabold text-white tracking-tight truncate">
                 Daily Sales
               </h1>
