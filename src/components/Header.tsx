@@ -4,6 +4,7 @@ import { getLocalDateKey, cloudDb } from '../db/cloudDatabase';
 import { useTotalSalesAuth, useCashDrawerAuth, useAuditLogAuth, useHmrcAccountsAuth } from '../utils/auth';
 import { PasscodeModal } from './PasscodeModal';
 import { useCheckoutSound, useAudioUnlockStatus, testMarioSound, testFanfareSound } from '../utils/sound';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export type AppTab = 'ledger' | 'trades' | 'holds' | 'want-list' | 'ace-grading' | 'cash-drawer' | 'hmrc-accounts' | 'audit-log' | 'store-credit' | 'gift-cards' | 'search' | 'leaderboard' | 'heatmap' | 'vendor-check' | 'manage-vendors';
 
@@ -468,6 +469,8 @@ export const Header: React.FC<HeaderProps> = ({
                   <span className="hidden sm:inline">Lock</span>
                 </button>
               )}
+
+              <PWAInstallButton compact />
 
               <button
                 type="button"

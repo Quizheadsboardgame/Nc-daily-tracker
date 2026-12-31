@@ -41,6 +41,7 @@ import { getVendorBoxPresentation, getVendorSwatchStyle } from '../utils/vendorC
 import { getDeviceOperator } from '../utils/deviceOperator';
 import { CustomerReceiptModal } from './CustomerReceiptModal';
 import { PosKeypad, PosCashTenderBar } from './PosKeypad';
+import { PWAInstallButton } from './PWAInstallButton';
 import {
   CustomerReceiptData,
   formatPaymentMethodLabel,
@@ -637,6 +638,8 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
                 🪙
               </button>
             )}
+
+            <PWAInstallButton compact />
 
             <button
               type="button"

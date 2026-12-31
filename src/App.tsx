@@ -23,6 +23,7 @@ import { WantListTab } from './components/WantListTab';
 import { AceGradingTab } from './components/AceGradingTab';
 import { BusiestHoursHeatmap } from './components/BusiestHoursHeatmap';
 import { DeviceOperatorModal } from './components/DeviceOperatorModal';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { useTotalSalesAuth } from './utils/auth';
 import { useDeviceOperator } from './utils/deviceOperator';
 import { cloudDb, getLocalDateKey, formatDisplayDate } from './db/cloudDatabase';
@@ -185,6 +186,7 @@ export default function App() {
           knownVendors={knownVendors}
           onSaleRecorded={refreshFromDb}
         />
+        <OfflineIndicator />
       </>
     );
   }
@@ -192,6 +194,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-zinc-100/70 text-zinc-900 flex flex-col font-sans selection:bg-zinc-800 selection:text-white">
       <SaleFlashBanner />
+      <OfflineIndicator />
       {/* App Header & Navigation */}
       <Header
         currentDateKey={currentDateKey}
