@@ -872,7 +872,7 @@ export const LockedRegisterScreen: React.FC<LockedRegisterScreenProps> = ({
                   </div>
                 )}
 
-                {/* Full Grid of All Vendors (ALL CAPS, full-color boxes, top-seller order, Newtons Singles 1st) */}
+                {/* Full Grid of All Vendors (ALL CAPS, full-color boxes, top-seller order, Owen( NO STICKER) 1st) */}
                 <div
                   role="radiogroup"
                   aria-label="Select vendor"

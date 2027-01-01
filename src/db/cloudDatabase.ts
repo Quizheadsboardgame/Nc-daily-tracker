@@ -85,7 +85,7 @@ export const DEFAULT_PRELOADED_VENDORS = [
   'Kieron',
   'Mitch',
   'Newtons Other',
-  'Newtons Singles',
+  'Owen( NO STICKER)',
   'Ollie',
   'Pete',
   'Roy',
@@ -100,7 +100,8 @@ export const DEFAULT_VENDOR_COLORS: Record<string, string> = {
   Isaac: '#d4af37', // Gold alias
   Kieron: '#facc15', // Yellow
   Mitch: '#ec4899', // Pink
-  'Newtons Singles': '#09090b', // Black
+  'Owen( NO STICKER)': '#09090b', // Black
+  'Newtons Singles': '#09090b', // Black legacy alias
   'Newtons cards': '#09090b', // Black legacy alias
   Newtons: '#09090b', // Black alias
   'Newtons Other': 'rainbow', // Rainbow
@@ -119,6 +120,7 @@ const REQUESTED_VENDOR_COLOR_OVERRIDES: Record<string, string> = {
   isaac: '#d4af37',
   kieron: '#facc15',
   mitch: '#ec4899',
+  'owen( no sticker)': '#09090b',
   'newtons singles': '#09090b',
   'newtons cards': '#09090b',
   newtons: '#09090b',
@@ -133,15 +135,21 @@ const REQUESTED_VENDOR_COLOR_OVERRIDES: Record<string, string> = {
 };
 
 const REQUESTED_ADDED_VENDORS: { name: string; color: string }[] = [
-  { name: 'Newtons Singles', color: '#09090b' },
+  { name: 'Owen( NO STICKER)', color: '#09090b' },
   { name: 'Newtons Other', color: 'rainbow' },
   { name: 'Fabio', color: '#6b7280' },
 ];
 
 const REQUESTED_VENDOR_RENAMES_V3: Record<string, { newName: string; color: string }> = {
-  'newtons cards': { newName: 'Newtons Singles', color: '#09090b' },
+  'newtons cards': { newName: 'Owen( NO STICKER)', color: '#09090b' },
+  'newtons singles': { newName: 'Owen( NO STICKER)', color: '#09090b' },
   'newtons accessories and corner': { newName: 'Newtons Other', color: 'rainbow' },
   'newtons accessories and corners': { newName: 'Newtons Other', color: 'rainbow' },
+};
+
+const REQUESTED_VENDOR_RENAMES_V4: Record<string, { newName: string; color: string }> = {
+  'newtons singles': { newName: 'Owen( NO STICKER)', color: '#09090b' },
+  'newtons cards': { newName: 'Owen( NO STICKER)', color: '#09090b' },
 };
 
 export const PRESET_VENDOR_PALETTE = [
@@ -163,6 +171,7 @@ export const PRESET_VENDOR_PALETTE = [
 
 const STORAGE_VENDOR_PALETTE_V2_FLAG = 'daily_sales_tracker_vendor_palette_v2_saved';
 const STORAGE_VENDOR_RENAME_V3_FLAG = 'daily_sales_tracker_vendor_rename_v3_saved';
+const STORAGE_VENDOR_RENAME_V4_FLAG = 'daily_sales_tracker_vendor_rename_v4_saved';
 const STORAGE_SALES_KEY = 'daily_sales_tracker_real_sales_v6';
 const STORAGE_TRADES_KEY = 'daily_sales_tracker_real_trades_v6';
 const STORAGE_SALESMEN_KEY = 'daily_sales_tracker_real_salesmen_v6';
@@ -359,6 +368,7 @@ class CloudSalesDatabase {
   private hasEnsuredPreloadedConnor: boolean = false;
   private hasSyncedRequestedVendorPaletteV2: boolean = false;
   private hasSyncedRequestedVendorRenameV3: boolean = false;
+  private hasSyncedRequestedVendorRenameV4: boolean = false;
   private listeners: Set<() => void> = new Set();
   public isCloudConnected: boolean = false;
   public lastSyncTimestamp: number = Date.now();
@@ -464,6 +474,22 @@ class CloudSalesDatabase {
           }
         }
         this.salesmenList = Array.from(new Set(renamedList)).sort();
+      }
+
+      // Apply V4 rename locally (Newtons Singles -> Owen( NO STICKER)) before initial Firestore sync
+      if (!localStorage.getItem(STORAGE_VENDOR_RENAME_V4_FLAG)) {
+        const renamedListV4: string[] = [];
+        for (const vendor of this.salesmenList) {
+          const rename = REQUESTED_VENDOR_RENAMES_V4[vendor.trim().toLowerCase()];
+          if (rename) {
+            this.vendorColors.delete(vendor);
+            this.vendorColors.set(rename.newName, rename.color);
+            renamedListV4.push(rename.newName);
+          } else {
+            renamedListV4.push(vendor);
+          }
+        }
+        this.salesmenList = Array.from(new Set(renamedListV4)).sort();
       }
 
       const storedSales = localStorage.getItem(STORAGE_SALES_KEY);
@@ -903,7 +929,7 @@ class CloudSalesDatabase {
                     })
                   );
                 }
-              } else if (lower === 'newtons singles' && data.color !== '#09090b') {
+              } else if (lower === 'owen( no sticker)' && data.color !== '#09090b') {
                 this.vendorColors.set(cleanName, '#09090b');
                 renameWrites.push(updateDoc(docSnap.ref, { color: '#09090b' }));
               } else if (lower === 'newtons other' && data.color !== 'rainbow') {
@@ -912,9 +938,9 @@ class CloudSalesDatabase {
               }
             });
 
-            // Ensure both Newtons Singles and Newtons Other exist if missing
+            // Ensure both Owen( NO STICKER) and Newtons Other exist if missing
             for (const ensured of [
-              { name: 'Newtons Singles', color: '#09090b' },
+              { name: 'Owen( NO STICKER)', color: '#09090b' },
               { name: 'Newtons Other', color: 'rainbow' },
             ]) {
               if (
@@ -942,6 +968,80 @@ class CloudSalesDatabase {
             if (renameWrites.length > 0) {
               Promise.all(renameWrites).catch((e) =>
                 console.warn('Could not finish syncing Newtons vendor renames to Firestore:', e)
+              );
+            }
+          }
+
+          // One-time idempotent rename (V4): Newtons Singles -> Owen( NO STICKER)
+          const needsRenameSyncV4 =
+            !this.hasSyncedRequestedVendorRenameV4 &&
+            !localStorage.getItem(STORAGE_VENDOR_RENAME_V4_FLAG);
+
+          if (needsRenameSyncV4) {
+            this.hasSyncedRequestedVendorRenameV4 = true;
+            try {
+              localStorage.setItem(STORAGE_VENDOR_RENAME_V4_FLAG, '1');
+            } catch {
+              // ignore storage error
+            }
+
+            const renameWritesV4: Promise<void>[] = [];
+            const existingTargetNamesV4 = new Set(
+              remoteNames.map((n) => n.trim().toLowerCase())
+            );
+
+            snapshot.forEach((docSnap) => {
+              const data = docSnap.data();
+              const cleanName = typeof data.name === 'string' ? data.name.trim() : '';
+              if (!cleanName) return;
+              const lower = cleanName.toLowerCase();
+              const rename = REQUESTED_VENDOR_RENAMES_V4[lower];
+              if (rename) {
+                const idx = remoteNames.findIndex((n) => n.trim().toLowerCase() === lower);
+                if (idx !== -1) {
+                  remoteNames.splice(idx, 1);
+                }
+                this.vendorColors.delete(cleanName);
+                this.vendorColors.set(rename.newName, rename.color);
+
+                if (existingTargetNamesV4.has(rename.newName.toLowerCase())) {
+                  renameWritesV4.push(deleteDoc(docSnap.ref));
+                } else {
+                  existingTargetNamesV4.add(rename.newName.toLowerCase());
+                  remoteNames.push(rename.newName);
+                  renameWritesV4.push(
+                    updateDoc(docSnap.ref, {
+                      name: rename.newName,
+                      color: rename.color,
+                    })
+                  );
+                }
+              }
+            });
+
+            if (
+              !this.removedVendors.has('owen( no sticker)') &&
+              !existingTargetNamesV4.has('owen( no sticker)')
+            ) {
+              existingTargetNamesV4.add('owen( no sticker)');
+              remoteNames.push('Owen( NO STICKER)');
+              this.vendorColors.set('Owen( NO STICKER)', '#09090b');
+              renameWritesV4.push(
+                setDoc(
+                  doc(db, 'salesmen', 'owen_no_sticker'),
+                  {
+                    name: 'Owen( NO STICKER)',
+                    color: '#09090b',
+                    createdAt: Date.now(),
+                  },
+                  { merge: true }
+                )
+              );
+            }
+
+            if (renameWritesV4.length > 0) {
+              Promise.all(renameWritesV4).catch((e) =>
+                console.warn('Could not finish syncing V4 vendor rename to Firestore:', e)
               );
             }
           }
@@ -1716,7 +1816,7 @@ class CloudSalesDatabase {
 
     const normalizeSalesVendorKey = (rawName: string): string => {
       const lower = (rawName || '').trim().toLowerCase();
-      if (lower === 'newtons cards') return 'newtons singles';
+      if (lower === 'newtons cards' || lower === 'newtons singles') return 'owen( no sticker)';
       if (lower === 'newtons accessories and corner' || lower === 'newtons accessories and corners') {
         return 'newtons other';
       }
@@ -1730,7 +1830,10 @@ class CloudSalesDatabase {
       countByLower.set(key, (countByLower.get(key) || 0) + 1);
     }
 
-    const isLockedFirst = (name: string): boolean => name.trim().toLowerCase() === 'newtons singles';
+    const isLockedFirst = (name: string): boolean => {
+      const lower = name.trim().toLowerCase();
+      return lower === 'owen( no sticker)' || lower === 'newtons singles';
+    };
 
     return unique.sort((a, b) => {
       const aFirst = isLockedFirst(a);

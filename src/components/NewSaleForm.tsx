@@ -885,7 +885,7 @@ export const NewSaleForm: React.FC<NewSaleFormProps> = ({
       <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12">
         {/* LEFT PANE: Vendor Tile Bank, Item Category Bar & Tactile Price Keypad */}
         <div className="lg:col-span-7 p-3.5 sm:p-5 bg-zinc-50/75 lg:border-r border-zinc-200 space-y-4">
-          {/* 1. Vendor Tile Grid (Full-color ALL CAPS boxes, top-seller order, Newtons Singles locked 1st) */}
+          {/* 1. Vendor Tile Grid (Full-color ALL CAPS boxes, top-seller order, Owen( NO STICKER) locked 1st) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="select-vendor-name" className="text-[11px] font-black uppercase tracking-wider text-zinc-700">
