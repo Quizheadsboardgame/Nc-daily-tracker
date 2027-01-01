@@ -223,7 +223,7 @@ export const Header: React.FC<HeaderProps> = ({
             {/* Brand & Sync */}
             <div className="flex items-center gap-1.5 min-w-0 shrink-0">
               <img
-                src="/pwa-192x192.png"
+                src="/web-logo.png"
                 alt="Daily Sales"
                 className="h-7 w-7 rounded-lg object-cover border border-zinc-700/80 shrink-0"
               />

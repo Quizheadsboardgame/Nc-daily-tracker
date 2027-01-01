@@ -11,7 +11,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['apple-touch-icon.png', 'favicon.png'],
+        includeAssets: ['apple-touch-icon.png', 'favicon.png', 'web-logo.png'],
         manifest: {
           id: '/',
           name: 'Daily Sales Tracker',
