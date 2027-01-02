@@ -11,7 +11,6 @@ import { EditSaleModal } from './components/EditSaleModal';
 import { ManageVendorsModal } from './components/ManageSalesmenModal';
 import { SalesSearchTab } from './components/SalesSearchTab';
 import { VendorLeaderboardTab } from './components/VendorLeaderboardTab';
-import { LockedRegisterScreen } from './components/LockedRegisterScreen';
 import { SaleFlashBanner } from './components/SaleFlashBanner';
 import { CashDrawerTab } from './components/CashDrawerTab';
 import { HmrcAccountsTab } from './components/HmrcAccountsTab';
@@ -24,7 +23,6 @@ import { AceGradingTab } from './components/AceGradingTab';
 import { BusiestHoursHeatmap } from './components/BusiestHoursHeatmap';
 import { DeviceOperatorModal } from './components/DeviceOperatorModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { useTotalSalesAuth } from './utils/auth';
 import { useDeviceOperator } from './utils/deviceOperator';
 import { cloudDb, getLocalDateKey, formatDisplayDate } from './db/cloudDatabase';
 import { SaleRecord, PaymentMethod, DaySummary, BasketItemInput, SplitPaymentBreakdown } from './types';
@@ -175,21 +173,6 @@ export default function App() {
       }
     }, 100);
   };
-
-  const { isUnlocked } = useTotalSalesAuth();
-
-  if (!isUnlocked) {
-    return (
-      <>
-        <SaleFlashBanner />
-        <LockedRegisterScreen
-          knownVendors={knownVendors}
-          onSaleRecorded={refreshFromDb}
-        />
-        <OfflineIndicator />
-      </>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-zinc-100/70 text-zinc-900 flex flex-col font-sans selection:bg-zinc-800 selection:text-white">

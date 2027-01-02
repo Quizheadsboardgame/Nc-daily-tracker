@@ -1,8 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Calendar, Download, Database, PlusCircle, Users, Cloud, ArrowLeftRight, FileSpreadsheet, Building2, RefreshCw, Lock, Volume2, VolumeX, Search, Trophy, Vault, Ticket, Gift, ChevronDown, Check, BookmarkCheck, Flame, UserCheck, ShieldAlert, Landmark, ClipboardList, Award } from 'lucide-react';
 import { getLocalDateKey, cloudDb } from '../db/cloudDatabase';
-import { useTotalSalesAuth, useCashDrawerAuth, useAuditLogAuth, useHmrcAccountsAuth } from '../utils/auth';
-import { PasscodeModal } from './PasscodeModal';
+import { useCashDrawerAuth, useAuditLogAuth, useHmrcAccountsAuth } from '../utils/auth';
 import { useCheckoutSound, useAudioUnlockStatus, testMarioSound, testFanfareSound } from '../utils/sound';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -35,13 +34,11 @@ export const Header: React.FC<HeaderProps> = ({
   operatorName,
   onOpenOperatorModal,
 }) => {
-  const { isUnlocked, lock } = useTotalSalesAuth();
   const { isUnlocked: isCashDrawerUnlocked } = useCashDrawerAuth();
   const { isUnlocked: isAuditLogUnlocked } = useAuditLogAuth();
   const { isUnlocked: isHmrcAccountsUnlocked } = useHmrcAccountsAuth();
   const { soundEnabled, toggle: toggleSound } = useCheckoutSound();
   const { isUnlocked: isAudioActive, unlock: unlockAudio } = useAudioUnlockStatus();
-  const [isPasscodeModalOpen, setIsPasscodeModalOpen] = useState(false);
 
   // Dropdown state for tabs
   const [isTabMenuOpen, setIsTabMenuOpen] = useState(false);
@@ -459,19 +456,6 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
               )}
 
-              {isUnlocked && (
-                <button
-                  type="button"
-                  id="btn-header-lock-sales"
-                  onClick={lock}
-                  className="inline-flex items-center justify-center gap-1 px-2 h-8 text-[11px] font-bold text-amber-300 bg-zinc-900 border border-zinc-800 hover:border-amber-500/60 rounded-lg hover:bg-zinc-800 transition-all cursor-pointer whitespace-nowrap"
-                  title="Lock screen and return to clerk register terminal"
-                >
-                  <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="hidden sm:inline">Lock</span>
-                </button>
-              )}
-
               <PWAInstallButton compact />
 
               <button
@@ -500,11 +484,6 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* Header Passcode Modal */}
-      <PasscodeModal
-        isOpen={isPasscodeModalOpen}
-        onClose={() => setIsPasscodeModalOpen(false)}
-      />
     </header>
   );
 };

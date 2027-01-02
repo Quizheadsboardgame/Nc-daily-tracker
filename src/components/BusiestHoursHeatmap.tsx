@@ -3,7 +3,6 @@ import {
   Flame,
   Calendar,
   Clock,
-  Lock,
   TrendingUp,
   Award,
   Moon,
@@ -11,17 +10,13 @@ import {
 } from 'lucide-react';
 import { HeatmapCell, HeatmapMetric } from '../types';
 import { cloudDb, formatCurrency } from '../db/cloudDatabase';
-import { useTotalSalesAuth } from '../utils/auth';
 import { VendorDropdown } from './VendorDropdown';
-import { PasscodeModal } from './PasscodeModal';
 
 interface BusiestHoursHeatmapProps {
   knownVendors: string[];
 }
 
 export const BusiestHoursHeatmap: React.FC<BusiestHoursHeatmapProps> = ({ knownVendors }) => {
-  const { isUnlocked } = useTotalSalesAuth();
-  const [isPasscodeOpen, setIsPasscodeOpen] = useState(false);
 
   const [rangeDays, setRangeDays] = useState<30 | 90 | 'all'>(90);
   const [selectedVendor, setSelectedVendor] = useState<string>('all');
@@ -100,31 +95,6 @@ export const BusiestHoursHeatmap: React.FC<BusiestHoursHeatmapProps> = ({ knownV
       ? `£${Math.round(cell.totalRevenue)}`
       : `£${cell.totalRevenue.toFixed(0)}`;
   };
-
-  // Defense-in-depth gate: never render analytics if owner lock screen is active
-  if (!isUnlocked) {
-    return (
-      <div className="bg-zinc-950 text-white rounded-3xl border border-zinc-800 p-8 text-center space-y-4">
-        <div className="w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center mx-auto">
-          <Lock className="w-7 h-7" />
-        </div>
-        <div className="space-y-1">
-          <h2 className="text-lg font-black">Owner Lock Required</h2>
-          <p className="text-xs text-zinc-400 max-w-md mx-auto">
-            Busiest Hours &amp; Days Heatmap analytics are restricted to store owners. Unlock the dashboard to view trading heatmaps.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setIsPasscodeOpen(true)}
-          className="px-5 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-black text-xs cursor-pointer"
-        >
-          Enter Owner Passcode
-        </button>
-        <PasscodeModal isOpen={isPasscodeOpen} onClose={() => setIsPasscodeOpen(false)} />
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6" id="view-busiest-hours-heatmap">
